@@ -85,6 +85,9 @@ From top: path, "Back to My Day · Esc", a 20 px checkbox with the title, then:
 - **Link:** monospace path or URL with an "Open" button; placeholder "Paste a file, folder or URL".
 - **In tree:** the path.
 - **Notes · Markdown:** rendered Markdown; placeholder "Add notes — **bold**, - lists and `code` work."
+  While editing, the notes field fills the remaining panel height, with a 140 px minimum.
+  Subtasks keep their place below it; the panel scrolls when the contents exceed the available height.
+  The Markdown preview stays sized to its content.
 - **Subtasks · N of M done:** child rows with checkbox and day chip.
 - Key hints along the bottom.
 

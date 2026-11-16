@@ -1698,6 +1698,10 @@ kbd {
   gap: 8px;
 }
 
+.detail__notes--editing {
+  flex: 1 0 auto;
+}
+
 .detail__edit {
   margin-left: auto;
   padding: 0 6px;
@@ -1728,6 +1732,7 @@ kbd {
 }
 
 .detail__textarea {
+  flex: 1 0 auto;
   width: 100%;
   min-height: 140px;
   resize: vertical;

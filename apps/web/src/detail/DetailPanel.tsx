@@ -226,7 +226,7 @@ function Notes({ task }: { task: Task }) {
     write((env) => env.mutate(() => env.api.send('POST', '/api/open-link', { target })))
 
   return (
-    <div className="detail__notes">
+    <div className={`detail__notes${editing ? ' detail__notes--editing' : ''}`}>
       <div className="detail__label">
         <span>Notes</span>
         <span className="detail__sub">· Markdown</span>
