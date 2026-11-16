@@ -32,6 +32,8 @@ make sure it's the same package either way. Keep `bun.lock` when installing;
 
 Then double-click `start.cmd`. It builds the web app, starts the server and opens http://127.0.0.1:47815.
 
+Run `.\start.cmd --no-browser` from a terminal to build and start the server without opening a browser.
+
 Your data lives in `%LOCALAPPDATA%\Daybreak`: the database (`daybreak.db`), `logs\`, `token` and `backups\`.
 
 ### Settings
