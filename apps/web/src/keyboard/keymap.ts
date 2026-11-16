@@ -105,6 +105,7 @@ function navigate(e: KeyLike, chord: Chord, tree: boolean, isMac: boolean): Comm
     if (tree && k === 'ArrowLeft') return 'fold.collapse'
     if (tree && k === 'ArrowRight') return 'fold.expand'
   }
+  if (ctrlChord(e, chord, false) && k === ' ') return 'pane.toggle'
   // Ctrl+O is Ctrl on every platform (DESIGN says Ctrl+O, not Mod+O).
   if (ctrlChord(e, chord, false) && k.toLowerCase() === 'o') return 'detail.open'
   // Ctrl+Z is the usual undo (plain Z does the same); Ctrl+Shift+Z and Ctrl+Y redo. In edit

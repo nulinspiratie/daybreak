@@ -41,10 +41,10 @@ All text meets 4.5:1 contrast, including the palest day labels. Keep it that way
 ## Main window
 
 - Target 1440 × 900. Must work at 1280 × 720 and snapped to half the screen.
-- Custom title bar, 40 px: app icon (a sun rising over a horizon on a dawn-sky rounded square; `apps/web/public/daybreak-small.svg` at this size, `daybreak.svg` from 32 px up), app name, today's date, an "Add to My Day" button showing Ctrl+Alt+Space, a "Morning review" button, then Windows-style minimise / maximise / close (46 × 40 each).
+- Custom title bar, 40 px: app icon (a sun rising over a horizon on a dawn-sky rounded square; `apps/web/public/daybreak-small.svg` at this size, `daybreak.svg` from 32 px up), app name, today's date, an "Add to My Day" button, a "Morning review" button, then Windows-style minimise / maximise / close (46 × 40 each).
 - Body: **tree on the left (~60%)**, **My Day on the right (~40%)**.
 - **Task detail opens in place of My Day**, so the tree never shrinks. Esc returns to My Day.
-- A bar of key hints sits under the tree: Enter Edit · N New · I Inbox · Tab Indent · Ctrl+↑↓ Move · Ctrl+←→ Fold · M My Day · T Today · D Day · B Backlog · S Doing · W Worked on · Space Done · X Cancel · Del Delete · Ctrl+O Details · Z Undo. In My Day, Del reads "Off My Day". While a title is being edited it shows an accent "EDITING" badge and the edit-mode hints (Enter New below · Tab Indent · Esc Done).
+- A bar of key hints sits under the tree: Enter Edit · N New · I Inbox · Tab Indent · Ctrl+↑↓ Move · Ctrl+←→ Fold · Ctrl+Space Switch pane · T Today · D Day · B Backlog · S Doing · W Worked on · Space Done · X Cancel · Del Delete · Ctrl+O Details · Z Undo. In My Day, Del reads "Off My Day". While a title is being edited it shows an accent "EDITING" badge and the edit-mode hints (Enter New below · Tab Indent · Esc Done).
 
 ### Tree
 
@@ -142,7 +142,7 @@ Opens inside the current card (about 620 × 330) on D in the review, or from D i
 - List rows: 44 px, round checkbox (tick off), path above title, worked-on mark if set. No reordering or nesting here.
 - Footer: an "Add to My Day" input (Enter to add; "New items land in Inbox") and an "Open Daybreak" button.
 
-## Quick add (Ctrl+Alt+Space)
+## Quick add
 
 - 620 px wide floating bar over whatever is open, 12 px radius, strong shadow.
 - 60 px input row: empty round checkbox, 18 px input "Add to My Day…", Enter key cap.
@@ -176,7 +176,7 @@ The bar: as good as an outliner like Logseq without touching the mouse. One lett
 | Mod+← / Mod+→ | Collapse / expand (tree only) |
 | Mod+↑ / Mod+↓ | Move up / down, children travel along (see "Moving with Mod+↑↓"). In My Day: reorder the day |
 | Tab / Shift+Tab | Indent / outdent (tree only; nothing in Inbox, which is flat) |
-| M | Jump between the tree and My Day (keeps each pane's last selection; a pane with none, or whose selection is gone, selects its first row) |
+| Ctrl+Space or M | Jump between Tasks and My Day (keeps each pane's last selection; a pane with none, or whose selection is gone, selects its first row). Ctrl+Space works from focused buttons and links too; neither shortcut interrupts text editing |
 | Enter or F2 | Edit title |
 | N | New task below the selected one (tree) / focus the add field (My Day) |
 | I | New task at the end of Inbox, from anywhere (also the "+" on the Inbox heading) |
@@ -237,7 +237,7 @@ T Today · D Another day · B Backlog (Not today for suggestions) · Space Done 
 
 ### Global
 
-Ctrl+Alt+Space opens quick add from anywhere in Windows.
+Quick add from anywhere in Windows is planned for phase 6; its shortcut is unassigned.
 
 ## Installed app (PWA)
 
