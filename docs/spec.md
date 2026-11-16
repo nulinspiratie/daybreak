@@ -35,7 +35,7 @@ The one thing that decides whether it sticks: a morning review that takes about 
 - Statuses: open, doing, worked on, done, cancelled.
 - Done and cancelled tasks hide from the tree after a while; a "Show completed" toggle brings them back.
 - A frozen Markdown log per day, readable without the app.
-- Quick add from anywhere in Windows (Ctrl+Alt+Space) and a small My Day pop-up from the tray or taskbar. These come after the core, not before.
+- Quick add from anywhere in Windows and a small My Day pop-up from the tray or taskbar. These come after the core, not before.
 - A CLI so AI agents can read and update tasks (after the UI works).
 - A settings file (`~/.daybreak.toml`) and daily backups of the database to a folder it names, such as the work OneDrive. *(Added 2026-11-09.)*
 
@@ -280,7 +280,7 @@ Linked Markdown docs (long task descriptions) keep their own done/open state so 
 ## 8. Windows integration (Tauri)
 
 - Custom title bar with Windows-style minimise, maximise and close buttons (see design.md).
-- **Quick add:** global shortcut Ctrl+Alt+Space via `tauri-plugin-global-shortcut` opens a small borderless window centred on screen. Enter adds and closes; Shift+Enter adds and stays open; Esc closes; Tab picks where to file it; Alt+T toggles "My Day" (on by default).
+- **Quick add:** a global shortcut (unassigned) via `tauri-plugin-global-shortcut` opens a small borderless window centred on screen. Enter adds and closes; Shift+Enter adds and stays open; Esc closes; Tab picks where to file it; Alt+T toggles "My Day" (on by default).
 - **My Day pop-up:** a small window (380 × 560) that opens just above the taskbar, like the Windows 11 calendar flyout. V1 opens it from a **tray icon** (`tauri` tray API) with a badge for open items. The ideal is opening it from the pinned taskbar button itself; that needs window-activation tricks and is a stretch goal, not V1.
 - Autostart at login (`tauri-plugin-autostart`), off by default.
 - Single instance (`tauri-plugin-single-instance`).

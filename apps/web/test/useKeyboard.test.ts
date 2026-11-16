@@ -57,6 +57,22 @@ describe('the global keydown filter', () => {
     expect(e.defaultPrevented).toBe(false)
   })
 
+  it('Ctrl+Space switches panes once per press, including from focused buttons and links', () => {
+    const button = add('button')
+    const link = add('a', { href: '#' })
+    for (const target of [document.body, button, link]) {
+      expect(press(target, ' ', { ctrlKey: true }).defaultPrevented).toBe(true)
+      expect(press(target, ' ', { ctrlKey: true, repeat: true }).defaultPrevented).toBe(true)
+    }
+    expect(run.mock.calls).toEqual([['pane.toggle'], ['pane.toggle'], ['pane.toggle']])
+  })
+
+  it('Ctrl+Alt+Space is unbound', () => {
+    const e = press(document.body, ' ', { ctrlKey: true, altKey: true })
+    expect(run).not.toHaveBeenCalled()
+    expect(e.defaultPrevented).toBe(false)
+  })
+
   it('auto-repeat repeats nav and move, but never a one-shot command', () => {
     press(document.body, 'ArrowDown', { repeat: true })
     press(document.body, 'ArrowUp', { repeat: true, ctrlKey: true })
@@ -139,6 +155,7 @@ describe('the global keydown filter', () => {
       const e = press(el, 'x')
       expect(e.defaultPrevented).toBe(false)
       press(el, 'ArrowDown')
+      expect(press(el, ' ', { ctrlKey: true }).defaultPrevented).toBe(false)
     }
     expect(run).not.toHaveBeenCalled()
 
@@ -146,6 +163,7 @@ describe('the global keydown filter', () => {
     const editor = add('input', { 'data-title-editor': '' })
     press(editor, 'Escape')
     press(editor, 'x')
+    expect(press(editor, ' ', { ctrlKey: true }).defaultPrevented).toBe(false)
     expect(run.mock.calls).toEqual([['edit.exit']])
   })
 

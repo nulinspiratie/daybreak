@@ -88,6 +88,13 @@ const NAV: Row[] = [
   { name: 'Tab My Day', ev: () => key('Tab'), mode: 'navigate', pane: 'day', want: null },
   // Letters and the rest
   { name: 'M', ev: () => key('m'), mode: 'navigate', pane: 'both', want: 'pane.toggle' },
+  {
+    name: 'Ctrl+Space',
+    ev: () => key(' ', { ctrlKey: true }),
+    mode: 'navigate',
+    pane: 'both',
+    want: 'pane.toggle',
+  },
   { name: 'N', ev: () => key('n'), mode: 'navigate', pane: 'both', want: 'new.below' },
   { name: 'T', ev: () => key('t'), mode: 'navigate', pane: 'both', want: 'schedule.today' },
   { name: 'D', ev: () => key('d'), mode: 'navigate', pane: 'both', want: 'schedule.pick' },
@@ -156,6 +163,13 @@ const EDIT: Row[] = [
   { name: 'Mod+↓', ev: (m) => key('ArrowDown', m), mode: 'edit', pane: 'both', want: 'move.down' },
   { name: 'Esc', ev: () => key('Escape'), mode: 'edit', pane: 'both', want: 'edit.exit' },
   {
+    name: 'Ctrl+Space leaves editing alone',
+    ev: () => key(' ', { ctrlKey: true }),
+    mode: 'edit',
+    pane: 'both',
+    want: null,
+  },
+  {
     name: 'Backspace on empty',
     ev: () => key('Backspace'),
     mode: 'edit',
@@ -210,6 +224,12 @@ describe.each(PLATFORMS)('resolveKey on $label', ({ isMac, mod }) => {
   it.each(everywhere)('Ctrl+N and Ctrl+1–9 are never bound ($mode, $pane)', (ctx) => {
     expect(resolveKey(key('n', { ctrlKey: true }), ctx)).toBeNull()
     for (const d of '123456789') expect(resolveKey(key(d, { ctrlKey: true }), ctx)).toBeNull()
+  })
+
+  it.each(everywhere)('extra modifiers do not trigger Ctrl+Space ($mode, $pane)', (ctx) => {
+    for (const extra of [{ altKey: true }, { shiftKey: true }, { metaKey: true }]) {
+      expect(resolveKey(key(' ', { ctrlKey: true, ...extra }), ctx)).toBeNull()
+    }
   })
 })
 

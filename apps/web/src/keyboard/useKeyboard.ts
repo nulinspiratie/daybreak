@@ -99,8 +99,8 @@ const repeats = (cmd: Command) =>
 /**
  * The keydown handler for the tree and My Day. It stands aside for the review, IME composition,
  * and text fields other than a row's title editor (marked `data-title-editor`). A focused
- * button or link keeps its native Space and Enter (row controls drop focus after a mouse click,
- * so after a click these keys reach the selected row).
+ * button or link keeps its native Space and Enter; Ctrl+Space still switches panes. Row controls
+ * drop focus after a mouse click so Space and Enter reach the selected row.
  */
 export function createKeyHandler(run: (cmd: Command) => void): (e: KeyboardEvent) => void {
   return (e) => {
@@ -119,7 +119,7 @@ export function createKeyHandler(run: (cmd: Command) => void): (e: KeyboardEvent
     }
     const el = e.target instanceof HTMLElement ? e.target : null
     if (el && isTextField(el) && !el.closest('[data-title-editor]')) return
-    if (el && (e.key === ' ' || e.key === 'Enter') && el.closest('button, a')) return
+    if (el && !e.ctrlKey && (e.key === ' ' || e.key === 'Enter') && el.closest('button, a')) return
 
     const mode = ui.editing ? 'edit' : 'navigate'
     const titleEmpty = el instanceof HTMLInputElement && el.value === ''

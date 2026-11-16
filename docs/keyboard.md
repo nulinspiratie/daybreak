@@ -32,7 +32,7 @@ Started 2026-11-09, after the first round of real use. Status: **built** (in the
 | Parent | ← | n/a | | built |
 | First child (expands a collapsed parent first) | → | n/a | | built |
 | First / last row | Home / End | Home / End | | built |
-| Switch between tree and My Day | M | M | Click in the pane | built |
+| Switch between tree and My Day | Ctrl+Space or M | Ctrl+Space or M | Click in the pane | built |
 | Clear the selection | Esc | Esc | | built |
 | First / last sibling | | n/a | | idea |
 | Jump to Inbox / Projects heading | | n/a | | idea |
@@ -99,7 +99,7 @@ tasks without subtasks".
 | New task for today (goes to Inbox) | | N focuses the add field | The add field; title bar "Add to My Day" | built |
 | New sibling while typing | Enter in edit mode | n/a | | built |
 | New child of the selected task | | n/a | | idea (today: N then Tab) |
-| Quick add from anywhere in Windows | Ctrl+Alt+Space | | | phase 6 |
+| Quick add from anywhere in Windows | | | | phase 6; shortcut unassigned |
 
 ## Editing text
 

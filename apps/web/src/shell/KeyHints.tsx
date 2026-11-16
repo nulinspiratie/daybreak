@@ -9,7 +9,7 @@ const NAVIGATE: readonly Hint[] = [
   ['Tab', 'Indent'],
   ['Ctrl+↑↓', 'Move'],
   ['Ctrl+←→', 'Fold'],
-  ['M', 'My Day'],
+  ['Ctrl+Space', 'Switch pane'],
   ['T', 'Today'],
   ['D', 'Day'],
   ['B', 'Backlog'],
