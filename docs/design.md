@@ -50,6 +50,7 @@ All text meets 4.5:1 contrast, including the palest day labels. Keep it that way
 ### Tree
 
 - Header: "Tasks", a "Show completed" toggle with the count of hidden done tasks, "New below", and one fold button: "Collapse all" while any parent is open, then "Expand all" (chevrons turned round) to open every parent again. "New below" adds a sibling of the selection, or an Inbox task if nothing is selected. With the keyboard, Enter edits the selected title and a second Enter opens its new sibling.
+- "Clear finished" hides tasks already done or cancelled from the tree for the current app session. Finished parents with open descendants stay visible. "Show completed" reveals cleared tasks, and clearing the tree does not affect My Day.
 - Two section headers: **INBOX** (with open count and a small "+" that adds a task to Inbox, like I) and **PROJECTS** (with count). 11 px, semibold, uppercase, 0.04em letter spacing, text2.
 - An empty Inbox shows a dashed 26 px line in its place: "Inbox is empty · I or click to add a task". Clicking it adds a task. It is also the drop target for an empty Inbox: while a task that can go there is dragged over it (or over the Projects heading from below), it turns accentSoft with an accent border, says "Moves to Inbox", and shows the usual insertion line with its ring at level 1; the rows stay put.
 - Double-click on a title edits it. Double-click elsewhere on a parent row folds or unfolds it.
@@ -70,6 +71,7 @@ A fixed column (about 40–52 px, right-aligned, tabular numbers, 11 px) left of
 ### My Day
 
 - Header: "My Day", the date, "N of M done" and a 4 px progress bar (cancelled items are left out of both numbers).
+- "Clear finished" hides today's already done or cancelled rows in this pane for the current app session. It leaves progress and task history unchanged. Tasks finished later stay visible until the next clear.
 - **Rows are 44–46 px**: drag handle on hover, 18 px round checkbox, then two lines: the grey path (10.5–12 px, text3) above the title (13.5 px).
 - A Doing row gets the `doing` fill and a semibold title. A "Start" (S) action appears on hover for open items.
 - Inline add at the bottom: in navigate mode, N goes straight here from either pane, including when details are open. Enter saves the task in Inbox, scheduled today, and selects it in My Day so S can start it or Mod+↑↓ can reorder it. Esc leaves the field without adding a task.

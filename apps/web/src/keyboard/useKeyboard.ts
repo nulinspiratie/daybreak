@@ -7,6 +7,7 @@ import { useDay, useMutate, useStatus, useTree } from '../api/hooks'
 import { toast } from '../shell/toastStore'
 import { flatten } from '../tree/flatten'
 import { SkippedWrite, treeCache } from '../tree/optimistic'
+import { useVisibleDayItems, useVisibleTree } from '../ui/finished'
 import { useUi } from '../ui/store'
 import { type CommandEnv, runCommand } from './commands'
 import { type Command, resolveKey } from './keymap'
@@ -32,11 +33,13 @@ export function useCommandEnv(): () => CommandEnv | null {
   const { data: tree } = useTree(showCompleted ? 'all' : 'recent')
   const today = useStatus().data?.today ?? ''
   const { data: day } = useDay(today)
+  const visibleTree = useVisibleTree(tree)
+  const dayItems = useVisibleDayItems(day)
   const detailId = useUi((s) => s.detailId)
   const mutate = useMutate()
   const qc = useQueryClient()
   const cache = useMemo(() => treeCache(qc), [qc])
-  const rows = useMemo(() => (tree ? flatten(tree, draft) : []), [tree, draft])
+  const rows = useMemo(() => (visibleTree ? flatten(visibleTree, draft) : []), [visibleTree, draft])
 
   const detailTask = useMemo(
     () =>
@@ -45,8 +48,8 @@ export function useCommandEnv(): () => CommandEnv | null {
         : (findTask(tree, detailId) ?? day?.items.find((i) => i.task.id === detailId)?.task),
     [tree, day, detailId],
   )
-  const latest = useRef({ rows, dayItems: day?.items ?? [], today, detailTask })
-  latest.current = { rows, dayItems: day?.items ?? [], today, detailTask }
+  const latest = useRef({ rows, dayItems, today, detailTask })
+  latest.current = { rows, dayItems, today, detailTask }
 
   return useCallback(() => {
     if (latest.current.today === '') return null // status not loaded yet

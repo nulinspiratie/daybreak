@@ -1,4 +1,4 @@
-import type { Section } from '@daybreak/core'
+import type { Section, Task } from '@daybreak/core'
 import { create } from 'zustand'
 
 export interface Draft {
@@ -7,6 +7,8 @@ export interface Draft {
   afterId?: string
   beforeId?: string
 }
+
+export type ClearedTasks = ReadonlyMap<string, Task['closedAt']>
 
 export interface UiState {
   pane: 'tree' | 'day'
@@ -20,6 +22,8 @@ export interface UiState {
   /** Bumped by Ctrl+O on an open detail panel: the notes go into edit mode. */
   notesNonce: number
   showCompleted: boolean
+  clearedTree: ClearedTasks
+  clearedDay: { date: string; tasks: ClearedTasks } | null
   reviewOpen: boolean
   /** The day picker (D), floated over the panes by PickerHost. `allowNoDay` is true from the tree only. */
   picker: { taskId: string; allowNoDay: boolean } | null
@@ -103,6 +107,8 @@ export const useUi = create<UiState>((set) => ({
   detailId: null,
   notesNonce: 0,
   showCompleted: false,
+  clearedTree: new Map(),
+  clearedDay: null,
   reviewOpen: false,
   picker: null,
   pickerShown: false,

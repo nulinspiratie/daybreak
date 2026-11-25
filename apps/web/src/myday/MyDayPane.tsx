@@ -7,6 +7,7 @@ import { CONFIRM_NOTE_ID, ConfirmNote } from '../shell/ConfirmNote'
 import { KeyHints } from '../shell/KeyHints'
 import { longDate } from '../shell/TitleBar'
 import { DragRow, dndId, type Indicator, useDrag, usePaneDrop } from '../tree/Dnd'
+import { finishedIn, useVisibleDayItems } from '../ui/finished'
 import { useUi } from '../ui/store'
 import { AddField } from './AddField'
 import { DayRow } from './DayRow'
@@ -24,7 +25,18 @@ export function MyDayPane() {
   const drag = useDrag()
   const paneDrop = usePaneDrop('day')
 
-  const items = day?.items ?? []
+  const items = useVisibleDayItems(day)
+  const finished = useMemo(() => finishedIn(items.map(({ task }) => task)), [items])
+  const clearFinished = () => {
+    const previous = useUi.getState().clearedDay
+    setUi({
+      clearedDay: {
+        date: today,
+        tasks: new Map([...(previous?.date === today ? previous.tasks : []), ...finished]),
+      },
+      ...(daySel !== null && finished.has(daySel) && { daySel: null }),
+    })
+  }
   const dndIds = useMemo(() => items.map((i) => dndId('day', i.task.id)), [items])
   // The insertion line: on the dragged row itself as the list sorts (within My Day), else on a
   // neighbour of the slot (a task from the tree).
@@ -83,6 +95,14 @@ export function MyDayPane() {
         </div>
         <span className="dayhead__grow" />
         <div className="dayhead__progress">
+          <button
+            type="button"
+            className="btn"
+            disabled={finished.size === 0}
+            onClick={clearFinished}
+          >
+            Clear finished
+          </button>
           <span className="dayhead__count">
             {done} of {total} done
           </span>
@@ -142,7 +162,9 @@ export function MyDayPane() {
                 strokeLinejoin="round"
               />
             </svg>
-            Drag tasks in from the tree, or press T on a selected task
+            {day.items.length === 0
+              ? 'Drag tasks in from the tree, or press T on a selected task'
+              : 'No remaining tasks for today'}
           </p>
         )}
       </div>

@@ -45,6 +45,7 @@ let items: DayItem[]
 /** While set, PATCHes wait for it, so a test can look at the screen before the server answers. */
 /** Also mount the tree, listing every day item in Inbox. */
 let withTree = false
+let projects: ReturnType<typeof node>[] = []
 let gate: Promise<void> | null = null
 // The counts as core gives them: cancelled items are left out of both.
 const day = (): DayView => ({
@@ -95,11 +96,13 @@ async function start(rows: DayItem[], selected: string | null = null) {
   if (rows.length > 0) await within(screen.getByRole('list')).findByText(rows[0]!.task.title)
   else await screen.findByText(/Drag tasks in/)
   act(() => ui().set({ pane: 'day', daySel: selected }))
+  return client
 }
 
 beforeEach(() => {
   gate = null
   withTree = false
+  projects = []
   resetPendingIds()
   fake().calls.length = 0
   fake().reply = async (method, path, body) => {
@@ -108,9 +111,9 @@ beforeEach(() => {
     if (method === 'GET' && path.startsWith('/api/day/')) return day()
     if (method === 'GET' && path.startsWith('/api/tree')) {
       const inbox = withTree
-        ? items.map((i) => node(i.task.id, [], { section: 'inbox', title: i.task.title }))
+        ? items.map((i) => node(i.task.id, [], { ...i.task, section: 'inbox' }))
         : []
-      return { today: TODAY, inbox, projects: [], hiddenCompletedCount: 0 }
+      return { today: TODAY, inbox, projects, hiddenCompletedCount: 0 }
     }
     if (method === 'POST' && path === '/api/tasks') {
       if (gate) await gate
@@ -135,6 +138,9 @@ beforeEach(() => {
     confirm: null,
     detailId: null,
     dayAdding: false,
+    showCompleted: false,
+    clearedTree: new Map(),
+    clearedDay: null,
   })
   toast.dismiss()
 })
@@ -160,6 +166,89 @@ describe('header', () => {
     const bar = screen.getByRole('progressbar')
     expect(bar.getAttribute('aria-valuenow')).toBe('2')
     expect(bar.getAttribute('aria-valuemax')).toBe('5')
+  })
+
+  it('clears finished rows independently without changing progress or writing tasks', async () => {
+    withTree = true
+    await start([item('a', { status: 'done' }), item('b', { status: 'cancelled' }), item('c')], 'a')
+    const myDay = within(screen.getByRole('region', { name: 'My Day' }))
+    const tree = within(screen.getByRole('region', { name: 'Task tree' }))
+    await tree.findByText('Title a')
+
+    fireEvent.click(myDay.getByRole('button', { name: 'Clear finished' }))
+    expect(myDay.queryByText('Title a')).toBeNull()
+    expect(myDay.queryByText('Title b')).toBeNull()
+    expect(myDay.getByText('Title c')).toBeTruthy()
+    expect(myDay.getByText('1 of 2 done')).toBeTruthy()
+    expect(tree.getByText('Title a')).toBeTruthy()
+    expect(tree.getByText('Title b')).toBeTruthy()
+
+    await press('Home')
+    expect(ui().daySel).toBe('c')
+
+    fireEvent.click(tree.getByRole('button', { name: 'Clear finished' }))
+    expect(tree.queryByText('Title a')).toBeNull()
+    expect(tree.queryByText('Title b')).toBeNull()
+    expect(tree.getByText('Title c')).toBeTruthy()
+    expect(writes()).toEqual([])
+
+    fireEvent.click(tree.getByRole('button', { name: 'Show completed (2)' }))
+    expect(await tree.findByText('Title a')).toBeTruthy()
+    expect(tree.getByText('Title b')).toBeTruthy()
+    expect(myDay.queryByText('Title a')).toBeNull()
+  })
+
+  it('keeps finished tree parents with open descendants and leaves My Day alone', async () => {
+    withTree = true
+    projects = [
+      node('parent', [node('child'), node('finished', [], { status: 'done' })], {
+        status: 'done',
+      }),
+    ]
+    await start([item('a', { status: 'done' })])
+    const tree = within(screen.getByRole('region', { name: 'Task tree' }))
+    await tree.findByText('finished')
+
+    fireEvent.click(tree.getByRole('button', { name: 'Clear finished' }))
+    expect(tree.queryByText('finished')).toBeNull()
+    expect(tree.getByText('parent')).toBeTruthy()
+    expect(tree.getByText('child')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'My Day' })).getByText('Title a')).toBeTruthy()
+  })
+
+  it('moves past cleared items when reordering My Day by keyboard', async () => {
+    await start([item('a'), item('b', { status: 'done' }), item('c')], 'c')
+    fireEvent.click(screen.getByRole('button', { name: 'Clear finished' }))
+
+    await press('ArrowUp', MOD)
+    await flush()
+
+    expect(writes()).toContainEqual([
+      'POST',
+      '/api/tasks/c/schedule',
+      { date: TODAY, beforeId: 'a' },
+    ])
+  })
+
+  it('keeps new completions visible after clearing', async () => {
+    withTree = true
+    const client = await start([item('a', { status: 'done' }), item('b')])
+    const myDay = within(screen.getByRole('region', { name: 'My Day' }))
+    const tree = within(screen.getByRole('region', { name: 'Task tree' }))
+    await tree.findByText('Title a')
+    fireEvent.click(myDay.getByRole('button', { name: 'Clear finished' }))
+    fireEvent.click(tree.getByRole('button', { name: 'Clear finished' }))
+
+    items = [items[0]!, item('b', { status: 'done' })]
+    await act(() => client.invalidateQueries())
+
+    expect(await myDay.findByText('2 of 2 done')).toBeTruthy()
+    const dayButton = myDay.getByRole<HTMLButtonElement>('button', { name: 'Clear finished' })
+    const treeButton = tree.getByRole<HTMLButtonElement>('button', { name: 'Clear finished' })
+    await waitFor(() => expect(treeButton.disabled).toBe(false))
+    expect(dayButton.disabled).toBe(false)
+    expect(myDay.getByText('Title b')).toBeTruthy()
+    expect(tree.getByText('Title b')).toBeTruthy()
   })
 })
 

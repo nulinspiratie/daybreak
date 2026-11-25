@@ -13,6 +13,7 @@ import {
   settlePendingId,
   type TreeCache,
 } from '../tree/optimistic'
+import { visibleDayItems } from '../ui/finished'
 import type { Draft, UiActions, UiState } from '../ui/store'
 import { recorded, type UndoEntry, undoHistory } from '../undo/history'
 import type { Command } from './keymap'
@@ -417,7 +418,7 @@ async function moveInDay(env: CommandEnv, task: Task, dir: 'up' | 'down'): Promi
   if (i < 0 || (dir === 'up' ? i === 0 : i === ids.length - 1)) return
   const apply = async () => {
     const day = await env.api.get<DayView>(`/api/day/${env.today}`)
-    const ids = day.items.map((i) => i.task.id)
+    const ids = visibleDayItems(day, env.ui.clearedDay).map((i) => i.task.id)
     const i = ids.indexOf(id)
     if (i < 0) return
     const at = dir === 'up' ? { beforeId: ids[i - 1] } : { afterId: ids[i + 1] }

@@ -77,7 +77,7 @@ Exactly one at a time:
 - Ticking a task in My Day completes the same task in the tree. There's only ever one object.
 - Dragging a task from the tree into My Day schedules it for today at the drop position. It stays in the tree and gains a "Today" label in the day column.
 - Taking a task out of My Day (Del or B there, or dragging it onto the tree) only clears its day; the task stays in the tree. Shift+Del deletes it. *(Builder's call, 2026-11-09, after first use.)*
-- Done tasks stay visible, crossed out, in My Day until the day ends. In the tree they fade and hide about a day after completion, unless "Show completed" is on. Nothing is ever deleted by this.
+- Done and cancelled tasks stay visible in My Day until the day ends. In the tree, finished tasks normally hide about a day after completion. Each pane has its own "Clear finished" button to hide the items already done or cancelled in that pane. This does not change task records, history, or progress. "Show completed" brings cleared tree items back.
 - A parent's progress shows as `done/total` when collapsed.
 - Only one task is Doing at a time. Starting one turns the previous Doing task into Worked on.
 - Scheduling a parent for today puts only the parent in My Day, not its children (it shows its `done/total`). May be revisited after real use.

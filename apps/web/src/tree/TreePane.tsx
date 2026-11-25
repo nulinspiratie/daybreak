@@ -8,6 +8,7 @@ import type { Command } from '../keyboard/keymap'
 import { reportWriteError, useCommandRunner } from '../keyboard/useKeyboard'
 import { CONFIRM_NOTE_ID, ConfirmNote } from '../shell/ConfirmNote'
 import { KeyHints } from '../shell/KeyHints'
+import { finishedInTree, useVisibleTree } from '../ui/finished'
 import { useUi } from '../ui/store'
 import {
   DragRow,
@@ -113,12 +114,22 @@ export function TreePane() {
   const dragOff = useUi((s) => s.editing !== null || s.picker !== null)
   const drag = useDrag()
   const paneDrop = usePaneDrop('tree')
-  const { data: tree, isError } = useTree(showCompleted ? 'all' : 'recent')
+  const { data: sourceTree, isError } = useTree(showCompleted ? 'all' : 'recent')
+  const tree = useVisibleTree(sourceTree)
   const { data: status } = useStatus()
   const mutate = useMutate()
   const runCommand = useCommandRunner()
   const today = status?.today ?? tree?.today ?? ''
 
+  const finished = useMemo(() => finishedInTree(tree), [tree])
+  const clearFinished = () => {
+    const clearedTree = new Map([...useUi.getState().clearedTree, ...finished])
+    setUi({
+      clearedTree,
+      showCompleted: false,
+      ...(treeSel !== null && finished.has(treeSel) && { treeSel: null }),
+    })
+  }
   const allRows = useMemo(() => (tree ? flatten(tree, draft) : []), [tree, draft])
   // A dragged parent's children travel in the card under the pointer.
   const dragged = drag.active?.pane === 'tree' ? drag.active.id : null
@@ -268,6 +279,14 @@ export function TreePane() {
       <div className="pane__head tree__head">
         <h1>Tasks</h1>
         <span className="tree__grow" />
+        <button
+          type="button"
+          className="btn"
+          disabled={finished.size === 0}
+          onClick={clearFinished}
+        >
+          Clear finished
+        </button>
         <button
           type="button"
           className="btn btn--toggle"

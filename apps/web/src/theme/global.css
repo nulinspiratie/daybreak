@@ -160,8 +160,11 @@ kbd {
 
 /* ---- Tree pane ---- */
 .tree__head {
-  gap: 8px;
-  padding: 0 12px 0 18px;
+  min-height: 52px;
+  height: auto;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 10px 12px 10px 18px;
 }
 
 .tree__grow {
@@ -183,6 +186,12 @@ kbd {
 
 .btn:hover {
   background: var(--hover);
+}
+
+.btn:disabled {
+  background: var(--pane);
+  color: var(--text3);
+  cursor: default;
 }
 
 .btn--toggle[aria-pressed="true"] {
