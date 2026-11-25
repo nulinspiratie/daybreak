@@ -166,6 +166,8 @@ The bar: as good as an outliner like Logseq without touching the mouse. One lett
 - **Navigate mode** (default): one row is selected (grey fill, 1 px accent ring). Single letters are commands, so typing a letter never starts editing.
 - **Edit mode**: the caret is in a row's title. Letters type. Changes save on Enter, Esc, Tab or leaving the row. The row looks like a text field so the two modes are never confused: `pane` fill, a 2 px accent ring, an accent caret, and an "Editing · Esc" tag (accentSoft pill, accent text, 10.5 px) on the right where the quick actions were. The key-hint bar starts with an accent "EDITING" badge. (Option A of three in [mockups/edit-mode-options.png](mockups/edit-mode-options.png).)
 - Enter, F2 or a double-click on the title starts edit mode.
+- The title input fills the available row width while editing; the spacer before the
+  "Editing" tag keeps only its minimum width.
 
 ### Navigate mode
 

@@ -563,6 +563,10 @@ kbd {
   min-width: 8px;
 }
 
+.row--editing .row__spacer {
+  flex: none;
+}
+
 .row__actions {
   display: none;
   align-items: center;
