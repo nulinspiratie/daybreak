@@ -19,7 +19,7 @@ function workedDay(date: ISODate, today: ISODate): string {
 export interface ReviewCardProps {
   item: ReviewItem
   today: ISODate
-  /** "3 of 7" for a leftover, "Suggestion" for a suggestion. */
+  /** Position in the leftover list, e.g. "3 of 7". */
   tag: string
   /** The outcome chip of an item decided already ("Today", "Wed", …), shown while you change it. */
   decided: { label: string; outcome: string } | null
@@ -51,12 +51,11 @@ export function ReviewCard({
   useEffect(() => {
     ref.current?.scrollIntoView?.({ block: 'nearest' })
   }, [task.id, picking])
-  const suggestion = item.group === 'suggestion'
   const chosen: ReviewChoice | null = item.decision?.choice ?? null
   const buttons: Array<{ choice: Choice; key: string; label: string; cls: string }> = [
     { choice: 'today', key: 'T', label: 'Today', cls: 'rv-btn--primary' },
     { choice: 'day', key: 'D', label: 'Another day', cls: picking ? 'is-on' : '' },
-    { choice: 'backlog', key: 'B', label: suggestion ? 'Not today' : 'Backlog', cls: '' },
+    { choice: 'backlog', key: 'B', label: 'Backlog', cls: '' },
     { choice: 'done', key: 'Space', label: 'Done', cls: '' },
     { choice: 'cancel', key: 'X', label: 'Cancel', cls: 'rv-btn--danger' },
   ]

@@ -34,7 +34,7 @@ Font: `'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', Inter, system-
 | done | #757575 | #9C9C9C | Done title |
 | chip | #EFEFEF | #343434 | Neutral chip |
 
-Review outcome tints (light): today #E3EEFA / #005FB8, another day #EFE8F8 / #6B3FA0, backlog #EDEDED / #4D4D4D, not today #F1F1F1 / #4D4D4D, cancelled #FBE9E7 / #B3261E.
+Review outcome tints (light): today #E3EEFA / #005FB8, another day #EFE8F8 / #6B3FA0, backlog #EDEDED / #4D4D4D, cancelled #FBE9E7 / #B3261E.
 
 All text meets 4.5:1 contrast, including the palest day labels. Keep it that way.
 
@@ -124,12 +124,12 @@ A task with subtasks can't go into Inbox (Inbox is flat). Dragged there, the row
 
 - Full window, same title bar with "Morning review" and a "Skip for today" link.
 - Centre column, 820 px wide. Above it: "Good morning — Tuesday 10 November" (12 px, text3) and the heading "Plan today, top to bottom" (24 px, semibold), with "x of y sorted" on the right (it said "done" until the review got a Done choice).
-- Sections: "LEFT OVER FROM MONDAY · x of y sorted", then "ANYTHING ELSE FOR TODAY? · Suggestions from your tree and Inbox", then the end row.
+- Sections: "LEFT OVER FROM MONDAY · x of y sorted", then the end row. The review contains only leftovers, not suggestions from the tree or Inbox. With no leftovers, opening it manually shows the end row immediately.
 - **Decided rows:** 36 px, tinted by outcome, a small white circle with a tick in the outcome colour, the title (struck through if cancelled or done), and an outcome chip ("Today", "Wed", "Backlog", "Cancelled", "Not today", "Done"). Done is green (`--rv-done-bg`/`--rv-done-fg`, a builder's call). A click on any row puts the card there.
-- **Current item:** a white card, 12 px radius, 2 px accent ring, soft shadow. Path on top with "3 of 7" (or "Suggestion") on the right, the title at 20 px semibold, an optional "Worked on Monday · Continue today?" chip, an optional note, then the action buttons, each with its key cap (T Today / D Another day / B Backlog / Space Done / X Cancel; on a suggestion B reads "Not today"). The first button is primary blue. Cancel text is red. On an item decided already (reached with ↑↓), the outcome chip sits left of "3 of 7" and the chosen button has a 2 px accent ring; pressing another choice replaces it.
+- **Current item:** a white card, 12 px radius, 2 px accent ring, soft shadow. Path on top with "3 of 7" on the right, the title at 20 px semibold, an optional "Worked on Monday · Continue today?" chip, an optional note, then the action buttons, each with its key cap (T Today / D Another day / B Backlog / Space Done / X Cancel). The first button is primary blue. Cancel text is red. On an item decided already (reached with ↑↓), the outcome chip sits left of "3 of 7" and the chosen button has a 2 px accent ring; pressing another choice replaces it.
 - **Upcoming rows:** 38 px, empty round checkbox, title, short project name on the right.
 - **End row:** "N tasks for today" with a "Start the day · Space" button; it turns blue once everything is sorted. ↓ past the last item reaches it (a 2 px accent ring); the card goes there by itself once everything is sorted, and Space there starts the day.
-- **Key legend** on the right (220 px), key caps wrapping onto two lines: T D B Space X ↑↓ labelled "Today", "Another day", "Backlog / not today", "Done", "Cancel", "Move", then: "After D: 1–9 pick today up to 8 days out, or move with the arrows and press Enter. Z undoes the last choice. ↑↓ go back to an item to change its choice. On the last row, Space starts the day." The screen never changes during the review; the list just runs on, and items keep their place once decided.
+- **Key legend** on the right (220 px), key caps wrapping onto two lines: T D B Space X ↑↓ labelled "Today", "Another day", "Backlog", "Done", "Cancel", "Move", then: "After D: 1–9 pick today up to 8 days out, or move with the arrows and press Enter. Z undoes the last choice. ↑↓ go back to an item to change its choice. On the last row, Space starts the day." The screen never changes during the review; the list just runs on, and items keep their place once decided.
 
 ### Day picker
 
@@ -233,7 +233,7 @@ Dark toast at the bottom of the window, same style as the quick-add toast: "Dele
 
 ### Morning review
 
-T Today · D Another day · B Backlog (Not today for suggestions) · Space Done · X Cancel · Z Undo · ↑↓ Move the card (decided items too, to change them) · Space on the end row: Start the day (once sorted). In the day picker: 1–9, arrows, Enter, Esc.
+T Today · D Another day · B Backlog · Space Done · X Cancel · Z Undo · ↑↓ Move the card (decided items too, to change them) · Space on the end row: Start the day (once sorted). In the day picker: 1–9, arrows, Enter, Esc.
 
 ### Global
 

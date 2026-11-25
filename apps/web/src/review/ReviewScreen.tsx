@@ -23,7 +23,7 @@ import {
   undoLast,
 } from './reviewKeys'
 
-type Outcome = 'today' | 'day' | 'backlog' | 'not-today' | 'cancelled' | 'done'
+type Outcome = 'today' | 'day' | 'backlog' | 'cancelled' | 'done'
 
 function outcomeOf(item: ReviewItem): Outcome {
   switch (item.decision!.choice) {
@@ -32,7 +32,7 @@ function outcomeOf(item: ReviewItem): Outcome {
     case 'day':
       return 'day'
     case 'backlog':
-      return item.group === 'suggestion' ? 'not-today' : 'backlog'
+      return 'backlog'
     case 'cancel':
       return 'cancelled'
     case 'done':
@@ -53,7 +53,6 @@ function chipText(item: ReviewItem, today: ISODate): string {
   return {
     today: 'Today',
     backlog: 'Backlog',
-    'not-today': 'Not today',
     cancelled: 'Cancelled',
     done: 'Done',
   }[o]
@@ -95,7 +94,7 @@ export function useOpenReviewWhenDue(): void {
 }
 
 /**
- * The morning review, full-window: leftovers, then suggestions, then "Start the day", worked top
+ * The morning review, full-window: leftovers, then "Start the day", worked top
  * to bottom with T D B X Space and Z. A cursor (the card) sits on one item: after a choice it
  * moves to the next undecided one, and ↑↓ move it freely, so a decided item can be changed.
  * Each choice is posted through the one mutation queue and shown at once, so a quick T T T goes
@@ -296,9 +295,7 @@ export function ReviewScreen() {
             key={item.task.id}
             item={item}
             today={today}
-            tag={
-              item.group === 'leftover' ? `${at + 1} of ${view!.leftovers.length}` : 'Suggestion'
-            }
+            tag={`${at + 1} of ${view!.leftovers.length}`}
             decided={
               item.decision ? { label: chipText(item, today), outcome: outcomeOf(item) } : null
             }
@@ -380,15 +377,6 @@ export function ReviewScreen() {
                   {rows(view.leftovers)}
                 </>
               )}
-              {view.suggestions.length > 0 && (
-                <>
-                  <li className="rv-section">
-                    <span className="rv-section__title">ANYTHING ELSE FOR TODAY?</span>
-                    <span className="rv-section__sub">Suggestions from your tree and Inbox</span>
-                  </li>
-                  {rows(view.suggestions)}
-                </>
-              )}
               <li
                 className={`rv-end${allSorted ? ' is-ready' : ''}${spot === END ? ' is-current' : ''}`}
               >
@@ -406,7 +394,7 @@ export function ReviewScreen() {
             {[
               ['T', 'Today'],
               ['D', 'Another day'],
-              ['B', 'Backlog / not today'],
+              ['B', 'Backlog'],
               ['Space', 'Done'],
               ['X', 'Cancel'],
               ['↑↓', 'Move'],

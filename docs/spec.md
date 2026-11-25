@@ -30,7 +30,7 @@ The one thing that decides whether it sticks: a morning review that takes about 
 - Delete (Del), with an undo toast. Separate from cancel: delete is for mistakes, cancel is for work you decided not to do.
 - Undo (Z or Ctrl+Z) for the main window's recent changes, one per press, newest first (design.md, "Undo").
 - My Day: the tasks scheduled for today, in the order they'll be done.
-- Morning review: clears yesterday's leftovers one by one, then offers suggestions.
+- Morning review: clears yesterday's leftovers one by one.
 - Task detail panel: title, Markdown notes, link, scheduled day, status, subtasks.
 - Statuses: open, doing, worked on, done, cancelled.
 - Done and cancelled tasks hide from the tree after a while; a "Show completed" toggle brings them back.
@@ -93,8 +93,7 @@ Shown full-window the first time the app opens on a new day. "Skip for today" is
 It's one running list on one screen, worked top to bottom:
 
 1. **Left over from yesterday** (really: every open task scheduled before today, oldest first). One item is "current", shown large with its path and notes. If it was marked worked on, it says "Worked on Monday · Continue today?"
-2. **Anything else for today?** A few suggestions (see below).
-3. **"N tasks for today · Start the day"** (Space), which goes to the main window.
+2. **"N tasks for today · Start the day"** (Space), which goes to the main window.
 
 Choices for a leftover item, left hand only. The letters mean the same as in the tree (T today, D pick a day, B backlog, X cancel), so there is one set of keys to learn:
 
@@ -108,17 +107,16 @@ Choices for a leftover item, left hand only. The letters mean the same as in the
 | Z | Undo | Reverts the last choice |
 | ↑ ↓ | Move | Moves the current card up or down the list, decided items included |
 
-For suggestions, the choices are T (add to today), D (another day), B (not today), Space (done) and X (cancel the task).
-
-**Changing a choice** *(added 2026-11-13 at Serwan's request; details are the builder's call)*: ↑↓ (or a click on a row) put the card on any item, decided ones too. A decided item's card shows its outcome chip and rings the chosen button; any other choice replaces it (the old one is undone first, recorded as a review undo, then the new one applied; the same choice again does nothing). After a choice the card moves to the next undecided item below, else the first above, else the end row. Items keep their place in the list once decided: leftovers by the day and My Day place they had before the review, suggestions by their project's place in the tree, then Inbox tasks oldest first. Z still undoes the latest choice and puts the card on that item; after a changed choice it leaves the item undecided (it does not bring back the earlier choice). Space on the end row starts the day once everything is sorted.
+**Changing a choice** *(added 2026-11-13 at Serwan's request; details are the builder's call)*: ↑↓ (or a click on a row) put the card on any item, decided ones too. A decided item's card shows its outcome chip and rings the chosen button; any other choice replaces it (the old one is undone first, recorded as a review undo, then the new one applied; the same choice again does nothing). After a choice the card moves to the next undecided item below, else the first above, else the end row. Items keep their place in the list once decided, by the day and My Day place they had before the review. Z still undoes the latest choice and puts the card on that item; after a changed choice it leaves the item undecided (it does not bring back the earlier choice). Space on the end row starts the day once everything is sorted.
 
 Tasks already scheduled for today (for example added the night before) are not part of the review; they're already planned.
 
-Each decision is applied right away (so a crash mid-review loses nothing) and recorded as an event so Z can undo it. Decided rows stay in the list, tinted by outcome: blue today, purple another day, grey backlog or not today, red cancelled, green done.
+Each decision is applied right away (so a crash mid-review loses nothing) and recorded as an event so Z can undo it. Decided rows stay in the list, tinted by outcome: blue today, purple another day, grey backlog, red cancelled, green done.
 
-**Suggestions, V1 rule (keep it simple and tune later):** up to 5 items from
-- the first open, unscheduled leaf task in each project that had activity in the last 7 days ("next step, no day"), and
-- Inbox tasks older than 7 days with no scheduled day.
+Unscheduled tasks stay in the tree and Inbox; the review does not suggest them.
+Only leftovers trigger the automatic review. The API retains an empty `suggestions` array
+for compatibility. Earlier suggestion decisions remain in history but are not shown or undone
+by the review.
 
 ## 5. Data model
 
@@ -254,7 +252,7 @@ Key decisions:
 | POST | /api/tasks/:id/mark | `{mark: 'doing' \| 'worked' \| null}` for today |
 | POST | /api/tasks/:id/open-link | Open the task's link or path with the OS; 204 *(new)* |
 | POST | /api/open-link | `{target}`: open a link from rendered notes with the OS; only http, https and mailto, parsed, no spaces, control characters or quotes (else 400); 204 *(new)* |
-| GET | /api/review/:date | Leftovers, suggestions, decisions so far |
+| GET | /api/review/:date | Leftovers and decisions so far; empty suggestions array |
 | POST | /api/review/:date/decide | `{taskId, choice: 'today' \| 'day' \| 'backlog' \| 'cancel' \| 'done', targetDate?}`; a decided task is decided again |
 | POST | /api/review/:date/undo | Undo last decision |
 | POST | /api/review/:date/skip | Skip the review today |
@@ -294,7 +292,7 @@ Each phase should be usable on its own. Use seed data from the design (fictional
 1. **Core and data.** Schema, migrations, tree operations (create, move with subtree, indent, outdent, Logseq-style move up/down, close with subtree and reopen, soft delete and restore), scheduling, statuses and marks (one Doing at a time), completed-visibility rules, events. Unit tests for all of it. Seed script.
 2. **Server.** Hono API above, token check, SSE. Integration tests against a temp DB.
 3. **Main window in the browser.** Tree with the full keyboard model (navigate and edit modes, design.md "Keyboard map"), day column, drag to reorder and indent, My Day with its own order, drag from tree to My Day, inline add in My Day, delete with undo toast, task detail panel, show completed, light and dark themes. README section on running it on Windows.
-4. **Morning review.** Running list, T/D/B/X/Z, day picker, suggestions, start the day, skip.
+4. **Morning review.** Running list, T/D/B/X/Z, day picker, start the day, skip.
 5. **Daily logs.** Writer, freezing, back-filling missed days.
 6. **Tauri shell.** Built on the laptop from source (section 8); server alongside, title bar, tray with My Day pop-up, global quick add, single instance.
 7. **CLI and agent docs.**
@@ -317,7 +315,6 @@ Settled on 2026-11-08:
 
 Still open:
 
-6. Suggestions rule (section 4) is a first guess. Tune after a week.
 10. Backspace on an emptied title in edit mode deletes the task (and its subtree) and moves editing to the row above, so pressing Z, as the toast suggests, types "z" into that title instead of undoing. Undo still works through the toast's button, or Z after Esc. Revisit after real use.
 11. Daily logs are written only for days that have events (section 6). A day the app was never opened, such as a sick day, gets no log, even if tasks were scheduled for it and the next morning's review moved or cancelled them. Those decisions do record which day the task was planned for, so such days could get a log listing just the missed work. Decide after real use.
 12. Reopening one subtask with Space leaves its done parent done, so an open task can sit under a closed project. Decide whether reopening a child should reopen its parent too.

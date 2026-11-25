@@ -103,6 +103,7 @@ export interface ReviewItem {
 export interface ReviewView {
   date: ISODate
   leftovers: ReviewItem[]
+  /** Always empty; retained for API compatibility. */
   suggestions: ReviewItem[]
   sortedCount: number
   totalCount: number

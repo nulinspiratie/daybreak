@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Ctx, ReviewView } from '../src/index'
 import {
-  createTask,
   dayView,
   decide,
   eventsOn,
@@ -9,6 +8,7 @@ import {
   fixedClock,
   getTask,
   needsReview,
+  recordEvent,
   reviewView,
   schedule,
   setMark,
@@ -44,6 +44,21 @@ function expectInvalid(fn: () => unknown) {
 }
 
 describe('leftovers', () => {
+  it('does not open a review for active projects or old unscheduled Inbox tasks', async () => {
+    const ctx = await makeCtx(NOW)
+    const ids = at(ctx, LONG_AGO, () => build(ctx, 'inbox:\n  old'))
+    build(ctx, 'projects:\n  P\n    next')
+    const before = getTask(ctx, ids.old!)
+    expect(reviewView(ctx, D)).toMatchObject({
+      leftovers: [],
+      suggestions: [],
+      totalCount: 0,
+      sortedCount: 0,
+    })
+    expect(needsReview(ctx)).toBe(false)
+    expect(getTask(ctx, ids.old!)).toEqual(before)
+  })
+
   it('leftovers are open tasks scheduled before today, oldest first', async () => {
     const ctx = await makeCtx(NOW)
     const ids = at(ctx, LONG_AGO, () => {
@@ -175,19 +190,13 @@ describe('decide', () => {
     expect(view.leftovers[1]).toMatchObject({ decision: { choice: 'backlog' }, scheduledOn: null })
   })
 
-  it('decide backlog on a suggestion does not touch the task', async () => {
+  it('cannot decide an unscheduled task as a suggestion', async () => {
     const ctx = await makeCtx(NOW)
     const ids = build(ctx, 'projects:\n  P\n    s')
     const before = getTask(ctx, ids.s!)
-    expect(titles(reviewView(ctx, D).suggestions)).toEqual(['s'])
-    const view = decide(ctx, D, ids.s!, 'backlog')
+    expectInvalid(() => decide(ctx, D, ids.s!, 'backlog'))
     expect(getTask(ctx, ids.s!)).toEqual(before)
-    expect(view.suggestions).toHaveLength(1)
-    expect(view.suggestions[0]).toMatchObject({
-      group: 'suggestion',
-      decision: { choice: 'backlog' },
-    })
-    expect(reviewEvents(ctx)[0]!.data.group).toBe('suggestion')
+    expect(reviewEvents(ctx)).toHaveLength(0)
   })
 
   it('decide cancel cancels with open descendants', async () => {
@@ -352,18 +361,28 @@ describe('undoDecision', () => {
     expect(getTask(ctx, ids.c!).status).toBe('open')
   })
 
-  it('undoing a "not today" on a suggestion records the undo but leaves the task row alone', async () => {
+  it('old suggestion decisions stay out of the review and are not undone', async () => {
     const ctx = await makeCtx(NOW)
     const ids = build(ctx, 'projects:\n  P\n    s')
-    decide(ctx, D, ids.s!, 'backlog')
+    const before = getTask(ctx, ids.s!)
+    recordEvent(ctx, 'review_backlog', ids.s!, {
+      reviewDate: D,
+      group: 'suggestion',
+      previous: {
+        scheduledOn: null,
+        dayPosition: null,
+        status: before.status,
+        closedAt: before.closedAt,
+      },
+    })
     at(ctx, '2026-11-10T09:00:00Z', () => schedule(ctx, ids.s!, '2026-11-20'))
     const edited = getTask(ctx, ids.s!)
+    expect(reviewView(ctx, D)).toMatchObject({ suggestions: [], totalCount: 0 })
     const view = at(ctx, '2026-11-10T10:00:00Z', () => undoDecision(ctx, D))
     expect(getTask(ctx, ids.s!)).toEqual(edited)
     expect(view.sortedCount).toBe(0)
     const undo = reviewEvents(ctx).filter((e) => e.kind === 'review_undo')
-    expect(undo).toHaveLength(1)
-    expect(undo[0]!.taskId).toBe(ids.s)
+    expect(undo).toHaveLength(0)
   })
 
   it('skips a decision whose task was deleted since, and undoes the one before it', async () => {
@@ -402,15 +421,15 @@ describe('reviewView counts', () => {
     })
     let view = reviewView(ctx, D)
     expect(titles(view.leftovers)).toEqual(['a', 'b'])
-    expect(titles(view.suggestions)).toEqual(['i'])
-    expect(view).toMatchObject({ date: D, sortedCount: 0, totalCount: 3, todayCount: 1 })
+    expect(view.suggestions).toEqual([])
+    expect(view).toMatchObject({ date: D, sortedCount: 0, totalCount: 2, todayCount: 1 })
 
     view = decide(ctx, D, ids.a!, 'today')
-    expect(view).toMatchObject({ sortedCount: 1, totalCount: 3, todayCount: 2 })
+    expect(view).toMatchObject({ sortedCount: 1, totalCount: 2, todayCount: 2 })
     expect(view.todayCount).toBe(dayView(ctx, D).totalCount)
 
-    view = decide(ctx, D, ids.i!, 'backlog')
-    expect(view).toMatchObject({ sortedCount: 2, totalCount: 3, todayCount: 2 })
+    view = decide(ctx, D, ids.b!, 'backlog')
+    expect(view).toMatchObject({ sortedCount: 2, totalCount: 2, todayCount: 2 })
   })
 
   it('workedOn reports the Monday mark', async () => {
@@ -423,121 +442,6 @@ describe('reviewView counts', () => {
     expect(titles(view.leftovers)).toEqual(['a', 'b'])
     expect(view.leftovers[0]!.workedOn).toBe('2026-11-09')
     expect(view.leftovers[1]!.workedOn).toBeNull()
-  })
-})
-
-describe('suggestions', () => {
-  it('a project with an event 3 days ago yields its first open unscheduled leaf', async () => {
-    const ctx = await makeCtx(NOW)
-    const ids = at(ctx, LONG_AGO, () =>
-      build(ctx, 'projects:\n  P\n    A\n      A1\n      A2\n    B\n  Q\n    q1'),
-    )
-    at(ctx, '2026-11-07T08:00:00Z', () => schedule(ctx, ids.A1!, '2026-11-20'))
-    const view = reviewView(ctx, D)
-    expect(titles(view.suggestions)).toEqual(['A2'])
-    expect(view.suggestions[0]).toMatchObject({
-      group: 'suggestion',
-      path: ['P', 'A'],
-      decision: null,
-    })
-  })
-
-  it('a leaf is a task with no open live children; a childless project is its own leaf', async () => {
-    const ctx = await makeCtx(NOW)
-    const ids = build(ctx, 'projects:\n  P\n    A\n      A1\n  R')
-    setStatus(ctx, ids.A1!, 'done')
-    expect(titles(reviewView(ctx, D).suggestions)).toEqual(['A', 'R'])
-  })
-
-  it('a project idle for 8 days yields nothing; 7 days is still recent', async () => {
-    const ctx = await makeCtx(NOW)
-    at(ctx, '2026-11-02T08:00:00Z', () => build(ctx, 'projects:\n  Q\n    q1'))
-    at(ctx, '2026-11-03T08:00:00Z', () => build(ctx, 'projects:\n  R\n    r1'))
-    expect(titles(reviewView(ctx, D).suggestions)).toEqual(['r1'])
-  })
-
-  it('an Inbox task 8 days old yields; 6 days old does not', async () => {
-    const ctx = await makeCtx(NOW)
-    const ids = at(ctx, '2026-11-02T08:00:00Z', () => build(ctx, 'inbox:\n  old\n  old-scheduled'))
-    at(ctx, '2026-11-04T08:00:00Z', () => build(ctx, 'inbox:\n  young'))
-    schedule(ctx, ids['old-scheduled']!, '2026-11-20')
-    const view = reviewView(ctx, D)
-    expect(titles(view.suggestions)).toEqual(['old'])
-    expect(view.suggestions[0]).toMatchObject({ path: ['Inbox'], scheduledOn: null })
-  })
-
-  it('the cap is 5, projects first, then Inbox oldest first', async () => {
-    const ctx = await makeCtx(NOW)
-    for (let n = 1; n <= 7; n++) {
-      at(ctx, `2026-10-2${n}T08:00:00Z`, () =>
-        createTask(ctx, { title: `i${n}`, section: 'inbox' }),
-      )
-    }
-    build(ctx, 'projects:\n  P\n    p1')
-    expect(titles(reviewView(ctx, D).suggestions)).toEqual(['p1', 'i1', 'i2', 'i3', 'i4'])
-  })
-
-  it('review events are not activity: a dismissed suggestion does not keep its project active', async () => {
-    const ctx = await makeCtx(NOW)
-    const ids = at(ctx, '2026-11-01T08:00:00Z', () => build(ctx, 'projects:\n  P\n    s'))
-    // Review of 2026-11-05: P was active on 11-01, so s is offered and dismissed.
-    at(ctx, '2026-11-05T08:00:00Z', () => {
-      expect(titles(reviewView(ctx, '2026-11-05').suggestions)).toEqual(['s'])
-      decide(ctx, '2026-11-05', ids.s!, 'backlog')
-    })
-    // 2026-11-10: the last real activity (11-01) is 9 days old; the review_backlog of 11-05 does not count.
-    expect(titles(reviewView(ctx, D).suggestions)).toEqual([])
-  })
-
-  it('suggestions never include leftovers', async () => {
-    const ctx = await makeCtx(NOW)
-    const ids = build(ctx, 'projects:\n  P\n    a\n    b')
-    schedule(ctx, ids.a!, YESTERDAY)
-    decide(ctx, D, ids.a!, 'backlog')
-    const view = reviewView(ctx, D)
-    expect(titles(view.leftovers)).toEqual(['a'])
-    expect(titles(view.suggestions)).toEqual(['b'])
-  })
-
-  it('decided suggestions keep their place, their project yields no more, fresh ones fill to 5', async () => {
-    const ctx = await makeCtx(NOW)
-    const inbox: Record<string, string> = {}
-    for (let n = 1; n <= 5; n++) {
-      at(ctx, `2026-10-2${n}T08:00:00Z`, () => {
-        inbox[`i${n}`] = createTask(ctx, { title: `i${n}`, section: 'inbox' }).id
-      })
-    }
-    const ids = build(ctx, 'projects:\n  P\n    p1\n    p2\n  Q\n    q1')
-    expect(titles(reviewView(ctx, D).suggestions)).toEqual(['p1', 'q1', 'i1', 'i2', 'i3'])
-
-    // p1 moves to another day; P would now offer p2, but a decided project offers no more.
-    let view = decide(ctx, D, ids.p1!, 'day', '2026-11-20')
-    expect(titles(view.suggestions)).toEqual(['p1', 'q1', 'i1', 'i2', 'i3'])
-
-    // q1 is now scheduled today, yet stays listed and still counts toward the cap.
-    view = decide(ctx, D, ids.q1!, 'today')
-    expect(titles(view.suggestions)).toEqual(['p1', 'q1', 'i1', 'i2', 'i3'])
-    expect(view.suggestions[1]!.decision).toMatchObject({ choice: 'today', date: D })
-
-    // Deciding out of order moves nothing: projects in tree order, then Inbox oldest first.
-    view = decide(ctx, D, inbox.i3!, 'cancel')
-    expect(titles(view.suggestions)).toEqual(['p1', 'q1', 'i1', 'i2', 'i3'])
-    expect(view.suggestions.map((i) => i.decision?.choice ?? null)).toEqual([
-      'day',
-      'today',
-      null,
-      null,
-      'cancel',
-    ])
-    expect(view.sortedCount).toBe(3)
-    expect(view.totalCount).toBe(5)
-
-    // Undoing p1 lets P offer its first leaf again.
-    view = undoDecision(ctx, D)
-    view = undoDecision(ctx, D)
-    view = undoDecision(ctx, D)
-    expect(titles(view.suggestions)).toEqual(['p1', 'q1', 'i1', 'i2', 'i3'])
-    expect(view.sortedCount).toBe(0)
   })
 })
 
@@ -594,20 +498,16 @@ describe('leftoverFrom', () => {
       schedule(ctx, ids.d!, YESTERDAY)
       return ids
     })
-    // Q is created this week, so its leaf s is a suggestion.
-    const q = build(ctx, 'projects:\n  Q\n    s')
-    return { ctx, ids: { ...ids, ...q } }
+    return { ctx, ids }
   }
   const from = (view: ReviewView, id: string) =>
     view.leftovers.find((i) => i.task.id === id)!.leftoverFrom
 
-  it('is the scheduled day of an undecided leftover and null for a suggestion', async () => {
+  it('is the scheduled day of an undecided leftover', async () => {
     const { ctx, ids } = await setup()
     const view = reviewView(ctx, D)
     expect(from(view, ids.a!)).toBe(YESTERDAY)
     expect(from(view, ids.b!)).toBe('2026-11-07')
-    expect(view.suggestions.length).toBeGreaterThan(0)
-    for (const s of view.suggestions) expect(s.leftoverFrom).toBeNull()
   })
 
   it('keeps the original day once decided today, another day or backlog, also on a fresh read', async () => {

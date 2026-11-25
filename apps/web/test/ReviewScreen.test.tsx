@@ -142,10 +142,7 @@ async function mount() {
 const rowOf = (title: string) => screen.getByText(title).closest('li') as HTMLElement
 
 beforeEach(() => {
-  server = build(
-    [item('a', 'leftover'), item('b', 'leftover')],
-    [item('s', 'suggestion', { path: ['Inbox'] })],
-  )
+  server = build([item('a', 'leftover'), item('b', 'leftover')], [])
   order = []
   seq = 0
   needsReview = true
@@ -166,10 +163,9 @@ describe('ReviewScreen', () => {
     await mount()
     expect(ui().reviewOpen).toBe(true)
     expect(screen.getByText('Good morning — Monday 9 November')).toBeTruthy()
-    expect(screen.getByText('0 of 3 sorted')).toBeTruthy()
-    expect(screen.getByText('ANYTHING ELSE FOR TODAY?')).toBeTruthy()
-    expect(screen.getByText('Suggestions from your tree and Inbox')).toBeTruthy()
-    expect(screen.getByText('0 of 2 sorted')).toBeTruthy()
+    expect(screen.getAllByText('0 of 2 sorted')).toHaveLength(2)
+    expect(screen.queryByText('ANYTHING ELSE FOR TODAY?')).toBeNull()
+    expect(screen.queryByText('Suggestions from your tree and Inbox')).toBeNull()
     const card = rowOf('Task a')
     expect(within(card).getByText('1 of 2')).toBeTruthy()
     expect(within(card).getByText('Fridge 3 readout upgrade › Milestone 2')).toBeTruthy()
@@ -220,23 +216,24 @@ describe('ReviewScreen', () => {
     expect(row.classList.contains('rv-row--today')).toBe(true)
     expect(within(row).getByText('Today')).toBeTruthy()
     expect(within(rowOf('Task b')).getByText('2 of 2')).toBeTruthy() // b is the current card now
-    expect(screen.getByText('1 of 3 sorted')).toBeTruthy()
-    expect(screen.getByText('1 of 2 sorted')).toBeTruthy()
+    expect(screen.getAllByText('1 of 2 sorted')).toHaveLength(2)
     expect(screen.getByText('3 tasks for today')).toBeTruthy()
   })
 
-  it('T T T goes down the list in order, into the suggestions', async () => {
+  it('sorting the leftovers moves straight to the end row', async () => {
     await mount()
     await press('t')
     await press('b')
     await press('t')
     await flush()
-    expect(writes().map((w) => (w[2] as { taskId: string }).taskId)).toEqual(['a', 'b', 's'])
+    expect(writes().map((w) => (w[2] as { taskId: string }).taskId)).toEqual(['a', 'b'])
     expect(within(rowOf('Task b')).getByText('Backlog')).toBeTruthy()
-    expect(within(rowOf('Task s')).getByText('Today')).toBeTruthy()
+    expect(document.querySelector('.rv-end.is-current')).not.toBeNull()
+    expect(document.querySelector('.rv-card')).toBeNull()
   })
 
   it('T T T with the replies still in flight goes down the list in order', async () => {
+    server = build([item('a', 'leftover'), item('b', 'leftover'), item('c', 'leftover')], [])
     await mount()
     const held: Array<() => void> = []
     fake().reply = (m, p, b) =>
@@ -251,20 +248,20 @@ describe('ReviewScreen', () => {
     await press('t')
     await tick()
     expect(held).toHaveLength(1) // the first post is in flight, the other two wait in the queue
-    expect(screen.getByText('3 of 3 sorted')).toBeTruthy() // shown at once
+    expect(screen.getAllByText('3 of 3 sorted')).toHaveLength(2) // shown at once
     expect(screen.getByText('5 tasks for today')).toBeTruthy()
     for (let i = 0; i < 3; i++) {
       expect(held).toHaveLength(1)
       held.shift()!()
       await tick()
-      expect(screen.getByText('3 of 3 sorted')).toBeTruthy() // an early reply never shows a step back
+      expect(screen.getAllByText('3 of 3 sorted')).toHaveLength(2) // an early reply never shows a step back
     }
     await flush()
-    expect(writes().map((w) => (w[2] as { taskId: string }).taskId)).toEqual(['a', 'b', 's'])
-    expect(order).toEqual(['a', 'b', 's'])
-    expect(screen.getByText('3 of 3 sorted')).toBeTruthy()
+    expect(writes().map((w) => (w[2] as { taskId: string }).taskId)).toEqual(['a', 'b', 'c'])
+    expect(order).toEqual(['a', 'b', 'c'])
+    expect(screen.getAllByText('3 of 3 sorted')).toHaveLength(2)
     expect(screen.getByText('5 tasks for today')).toBeTruthy()
-    for (const t of ['Task a', 'Task b', 'Task s'])
+    for (const t of ['Task a', 'Task b', 'Task c'])
       expect(within(rowOf(t)).getByText('Today')).toBeTruthy()
     expect(document.querySelector('.rv-card')).toBeNull()
   })
@@ -297,15 +294,16 @@ describe('ReviewScreen', () => {
     expect(writes()).toEqual([])
   })
 
-  it('a suggestion offers Not today on B, and B shows a "Not today" chip', async () => {
-    server = build([], [item('s', 'suggestion')])
+  it('an empty review can start immediately without suggesting tasks', async () => {
+    server = build([], [])
     await mount()
-    expect(within(rowOf('Task s')).getByText('Suggestion')).toBeTruthy()
-    expect(within(rowOf('Task s')).getByRole('button', { name: /Not today/ })).toBeTruthy()
-    await press('b')
+    expect(document.querySelector('.rv-card')).toBeNull()
+    expect(document.querySelector('.rv-end.is-current.is-ready')).not.toBeNull()
+    needsReview = false
+    await press(' ')
     await flush()
-    expect(writes()).toEqual([['POST', `${R}/decide`, { taskId: 's', choice: 'backlog' }]])
-    expect(within(rowOf('Task s')).getByText('Not today')).toBeTruthy()
+    expect(writes()).toEqual([['POST', `${R}/finish`, undefined]])
+    expect(ui().reviewOpen).toBe(false)
   })
 
   it('shows the worked-on chip and the note on the current card', async () => {
@@ -401,10 +399,9 @@ describe('ReviewScreen', () => {
     await flush()
     expect(writes().at(-1)).toEqual(['POST', `${R}/decide`, { taskId: 'a', choice: 'cancel' }])
     expect(rowOf('Task a').classList.contains('rv-row--cancelled')).toBe(true)
-    expect(screen.getByText('2 of 3 sorted')).toBeTruthy()
+    expect(screen.getAllByText('2 of 2 sorted')).toHaveLength(2)
     expect(screen.getByText('2 tasks for today')).toBeTruthy()
-    // The cursor moves on to the next undecided item, the suggestion.
-    expect(within(rowOf('Task s')).getByText('Suggestion')).toBeTruthy()
+    expect(document.querySelector('.rv-end.is-current')).not.toBeNull()
   })
 
   it('↓ skips ahead; a later Z returns the cursor to the item undone', async () => {
@@ -414,7 +411,7 @@ describe('ReviewScreen', () => {
     await press('b')
     await flush()
     expect(writes()).toEqual([['POST', `${R}/decide`, { taskId: 'b', choice: 'backlog' }]])
-    expect(within(rowOf('Task s')).getByText('Suggestion')).toBeTruthy() // next undecided below
+    expect(within(rowOf('Task a')).getByText('1 of 2')).toBeTruthy() // first undecided above
     await press('z')
     await flush()
     expect(within(rowOf('Task b')).getByText('2 of 2')).toBeTruthy()
@@ -423,8 +420,8 @@ describe('ReviewScreen', () => {
 
   it('a click on a row puts the cursor there', async () => {
     await mount()
-    fireEvent.click(screen.getByText('Task s'))
-    expect(within(rowOf('Task s')).getByText('Suggestion')).toBeTruthy()
+    fireEvent.click(screen.getByText('Task b'))
+    expect(within(rowOf('Task b')).getByText('2 of 2')).toBeTruthy()
     expect(rowOf('Task a').classList.contains('rv-next')).toBe(true)
   })
 

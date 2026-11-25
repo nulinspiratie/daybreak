@@ -1,6 +1,6 @@
 import type { Ctx } from './ctx'
 import { nowIso, today } from './ctx'
-import { addDays, type ISODate } from './dates'
+import type { ISODate } from './dates'
 import { transaction } from './db/adapter'
 import { DaybreakError } from './errors'
 import { recordEvent } from './events'
@@ -11,9 +11,6 @@ import { setStatus } from './tasks/status'
 import { liveKids } from './tasks/tree'
 import type { ReviewChoice, ReviewItem, ReviewView, Status, Task } from './types'
 
-const SUGGESTION_CAP = 5
-const RECENT_DAYS = 7
-const DAY_MS = 24 * 60 * 60 * 1000
 const CHOICES: ReviewChoice[] = ['today', 'day', 'backlog', 'cancel', 'done']
 
 type Group = ReviewItem['group']
@@ -87,46 +84,6 @@ function overdue(ctx: Ctx, date: ISODate, byId: Map<string, Task>): Task[] {
   return rows.map((r) => byId.get(r.id)!)
 }
 
-/** Fresh suggestions in order: one leaf per recently active project, then old Inbox tasks. */
-function candidates(
-  ctx: Ctx,
-  date: ISODate,
-  kids: Map<string | null, Task[]>,
-  exclude: Set<string>,
-  usedProjects: Set<string>,
-): Task[] {
-  const active = new Set(
-    ctx.db
-      .all<{ task_id: string }>(
-        // The review's own events are not activity (Ruling R11).
-        `SELECT DISTINCT task_id FROM events
-         WHERE task_id IS NOT NULL AND date BETWEEN ? AND ? AND substr(kind, 1, 7) != 'review_'`,
-        addDays(date, -RECENT_DAYS),
-        date,
-      )
-      .map((r) => r.task_id),
-  )
-  const subtree = (t: Task): Task[] => [t, ...(kids.get(t.id) ?? []).flatMap(subtree)]
-  const isLeaf = (t: Task) => !(kids.get(t.id) ?? []).some((c) => c.status === 'open')
-  const eligible = (t: Task) => t.status === 'open' && t.scheduledOn === null && !exclude.has(t.id)
-
-  const roots = kids.get(null) ?? []
-  const out: Task[] = []
-  for (const project of roots) {
-    if (project.section !== 'projects' || usedProjects.has(project.id)) continue
-    const tasks = subtree(project)
-    if (!tasks.some((t) => active.has(t.id))) continue
-    const leaf = tasks.find((t) => eligible(t) && isLeaf(t))
-    if (leaf) out.push(leaf)
-  }
-
-  const cutoff = new Date(nowIso(ctx)).getTime() - RECENT_DAYS * DAY_MS
-  const oldInbox = roots
-    .filter((t) => t.section === 'inbox' && eligible(t) && new Date(t.createdAt).getTime() < cutoff)
-    .sort((a, b) => cmp(a.createdAt, b.createdAt) || cmp(a.id, b.id))
-  return [...out, ...oldInbox]
-}
-
 export function lastReviewDate(ctx: Ctx): string | null {
   return (
     ctx.db.get<{ value: string }>("SELECT value FROM meta WHERE key = 'last_review_date'")?.value ??
@@ -143,11 +100,8 @@ function setLastReviewDate(ctx: Ctx, date: ISODate): void {
 }
 
 /**
- * The morning review for `date`: leftovers (open tasks scheduled before it) and up to
- * five suggestions, rebuilt from the decision events. Items keep their place once decided,
- * so the list doesn't reorder when you go back up and change a decision: leftovers by the
- * day and My Day place they had before the review, suggestions by their project's place in
- * the tree, then Inbox tasks oldest first (the order candidates() offers them in).
+ * The morning review for `date`: leftovers (open tasks scheduled before it), rebuilt from
+ * the decision events. Items keep their original day and My Day order once decided.
  */
 export function reviewView(ctx: Ctx, date: ISODate): ReviewView {
   const kids = liveKids(ctx)
@@ -185,48 +139,17 @@ export function reviewView(ctx: Ctx, date: ISODate): ReviewView {
     return cmp(x[0], y[0]) || cmp(x[1], y[1]) || cmp(x[2], y[2])
   })
 
-  const decidedSuggestions = decidedIn('suggestion')
-  const exclude = new Set([...decided, ...leftovers.map((i) => i.task.id)])
-  const rootOf = (t: Task) => {
-    let root = t
-    while (root.parentId !== null) root = byId.get(root.parentId)!
-    return root
-  }
-  const usedProjects = new Set<string>()
-  for (const { task } of decidedSuggestions) {
-    const root = rootOf(task)
-    if (root.section === 'projects') usedProjects.add(root.id)
-  }
-  const room = Math.max(0, SUGGESTION_CAP - decidedSuggestions.length)
-  const roots = kids.get(null) ?? []
-  const suggestionKey = (i: ReviewItem) => {
-    const root = rootOf(i.task)
-    return root.section === 'projects'
-      ? ([0, roots.indexOf(root), '', i.task.id] as const)
-      : ([1, 0, i.task.createdAt, i.task.id] as const)
-  }
-  const suggestions = [
-    ...decidedSuggestions,
-    ...candidates(ctx, date, kids, exclude, usedProjects)
-      .slice(0, room)
-      .map((t) => item(t, 'suggestion')),
-  ].sort((a, b) => {
-    const [x, y] = [suggestionKey(a), suggestionKey(b)]
-    return x[0] - y[0] || x[1] - y[1] || cmp(x[2], y[2]) || cmp(x[3], y[3])
-  })
-
   const skipped =
     ctx.db.get(
       "SELECT 1 FROM events WHERE kind = 'review_skip' AND json_extract(data, '$.reviewDate') = ?",
       date,
     ) !== undefined
-  const all = [...leftovers, ...suggestions]
   return {
     date,
     leftovers,
-    suggestions,
-    sortedCount: all.filter((i) => i.decision !== null).length,
-    totalCount: all.length,
+    suggestions: [],
+    sortedCount: leftovers.filter((i) => i.decision !== null).length,
+    totalCount: leftovers.length,
     todayCount: dayView(ctx, date).totalCount,
     finished: lastReviewDate(ctx) === date && !skipped,
     skipped,
@@ -296,7 +219,9 @@ export function undoDecision(ctx: Ctx, date: ISODate): ReviewView {
     // A decision on a task deleted since is not shown, so Z passes over it.
     const live = (d: Decision) =>
       ctx.db.get('SELECT 1 FROM tasks WHERE id = ? AND deleted_at IS NULL', d.taskId) !== undefined
-    const last = decisionsOn(ctx, date).filter(live).at(-1)
+    const last = decisionsOn(ctx, date)
+      .filter((d) => d.group === 'leftover' && live(d))
+      .at(-1)
     if (last) revert(ctx, last)
     return reviewView(ctx, date)
   })
