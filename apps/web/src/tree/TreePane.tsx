@@ -102,6 +102,7 @@ function EmptyInbox({ onAdd, dropping }: { onAdd: () => void; dropping: boolean 
 }
 
 export function TreePane() {
+  const active = useUi((s) => s.pane === 'tree')
   const showCompleted = useUi((s) => s.showCompleted)
   const treeSel = useUi((s) => s.treeSel)
   const draft = useUi((s) => s.draft)
@@ -187,7 +188,7 @@ export function TreePane() {
   )
   const onDoing = useCallback((id: string) => onRowCommand(id, 'mark.doing'), [onRowCommand])
   const onPickDay = useCallback((id: string) => onRowCommand(id, 'schedule.pick'), [onRowCommand])
-  // Same as N: a draft after the selected task's subtree, or at the end of Inbox.
+  // A draft after the selected task's subtree, or at the end of Inbox.
   const onNewTask = useCallback(() => {
     setUi({ pane: 'tree' })
     runCommand('new.below')
@@ -236,7 +237,7 @@ export function TreePane() {
           <TreeRow
             row={r}
             today={today}
-            selected={treeSel === r.id}
+            selected={active && treeSel === r.id}
             onSelect={onSelect}
             onToggleCollapse={onToggleCollapse}
             onToggleDone={onToggleDone}
@@ -259,6 +260,9 @@ export function TreePane() {
     <section
       ref={paneDrop}
       className={`pane pane--tree${drag.removing ? ' pane--remove' : ''}`}
+      data-active={active}
+      tabIndex={-1}
+      onFocus={() => setUi({ pane: 'tree' })}
       aria-label="Task tree"
     >
       <div className="pane__head tree__head">
@@ -324,8 +328,7 @@ export function TreePane() {
               strokeLinecap="round"
             />
           </svg>
-          New task
-          <span className="btn__key">N</span>
+          New below
         </button>
       </div>
 
@@ -349,7 +352,7 @@ export function TreePane() {
       </div>
       {/* The hints keep their place under the drop label, so the tree doesn't resize mid-drag. */}
       <div className={`tree__foot${dropLabel ? ' tree__foot--drop' : ''}`}>
-        <KeyHints />
+        <KeyHints pane="tree" />
         {dropLabel && <DropLabel label={dropLabel} />}
       </div>
     </section>

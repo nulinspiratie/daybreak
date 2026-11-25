@@ -95,7 +95,7 @@ const NAV: Row[] = [
     pane: 'both',
     want: 'pane.toggle',
   },
-  { name: 'N', ev: () => key('n'), mode: 'navigate', pane: 'both', want: 'new.below' },
+  { name: 'N', ev: () => key('n'), mode: 'navigate', pane: 'both', want: 'new.today' },
   { name: 'T', ev: () => key('t'), mode: 'navigate', pane: 'both', want: 'schedule.today' },
   { name: 'D', ev: () => key('d'), mode: 'navigate', pane: 'both', want: 'schedule.pick' },
   { name: 'B', ev: () => key('b'), mode: 'navigate', pane: 'both', want: 'schedule.backlog' },

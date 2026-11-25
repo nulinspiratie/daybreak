@@ -4,6 +4,7 @@ import { useDay, useStatus } from '../api/hooks'
 import type { Command } from '../keyboard/keymap'
 import { useCommandRunner } from '../keyboard/useKeyboard'
 import { CONFIRM_NOTE_ID, ConfirmNote } from '../shell/ConfirmNote'
+import { KeyHints } from '../shell/KeyHints'
 import { longDate } from '../shell/TitleBar'
 import { DragRow, dndId, type Indicator, useDrag, usePaneDrop } from '../tree/Dnd'
 import { useUi } from '../ui/store'
@@ -13,6 +14,7 @@ import { DayRow } from './DayRow'
 export function MyDayPane() {
   const today = useStatus().data?.today ?? ''
   const { data: day } = useDay(today)
+  const active = useUi((s) => s.pane === 'day')
   const daySel = useUi((s) => s.daySel)
   const editingId = useUi((s) => (s.pane === 'day' ? s.editing?.id : undefined))
   const confirmId = useUi((s) => (s.pane === 'day' ? s.confirm?.id : undefined))
@@ -66,7 +68,14 @@ export function MyDayPane() {
   )
 
   return (
-    <section ref={paneDrop} className="pane pane--day" aria-label="My Day">
+    <section
+      ref={paneDrop}
+      className="pane pane--day"
+      aria-label="My Day"
+      data-active={active}
+      tabIndex={-1}
+      onFocus={() => setUi({ pane: 'day' })}
+    >
       <div className="dayhead">
         <div className="dayhead__title">
           <h2>My Day</h2>
@@ -104,7 +113,7 @@ export function MyDayPane() {
                 >
                   <DayRow
                     item={item}
-                    selected={daySel === item.task.id}
+                    selected={active && daySel === item.task.id}
                     editing={editingId === item.task.id}
                     onSelect={onSelect}
                     onToggleDone={onToggleDone}
@@ -137,6 +146,7 @@ export function MyDayPane() {
           </p>
         )}
       </div>
+      <KeyHints pane="day" />
     </section>
   )
 }

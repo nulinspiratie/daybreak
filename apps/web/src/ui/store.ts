@@ -29,8 +29,7 @@ export interface UiState {
   dragging: boolean
   /** True from a live-feed error until it opens again; the title bar says "Reconnecting…". */
   reconnecting: boolean
-  /** Bumped by the title bar's "Add to My Day"; the My Day add field (Task 18) reacts to it. */
-  dayAddNonce: number
+  dayAdding: boolean
   focusDayAdd: () => void
   /** Points every reference to `from` (selection, editing, draft, detail) at `to`: a new task got its real id. */
   replaceId: (from: string, to: string) => void
@@ -109,8 +108,8 @@ export const useUi = create<UiState>((set) => ({
   pickerShown: false,
   dragging: false,
   reconnecting: false,
-  dayAddNonce: 0,
-  focusDayAdd: () => set((s) => ({ dayAddNonce: s.dayAddNonce + 1 })),
+  dayAdding: false,
+  focusDayAdd: () => set({ dayAdding: true, detailId: null, pane: 'day' }),
   replaceId: (from, to) => set((s) => withId(s, from, to)),
   dropId: (id, fallback) => set((s) => withoutId(s, id, fallback)),
   set: (patch) => set(patch),

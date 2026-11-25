@@ -869,13 +869,14 @@ export async function runCommand(cmd: Command, env: CommandEnv): Promise<void> {
     case 'nav.upLevel':
     case 'nav.downLevel':
       return navigateLevel(env, cmd === 'nav.upLevel' ? 'up' : 'down')
+    case 'new.today':
+      return ui.focusDayAdd()
     case 'new.inbox':
       // I: a new task at the end of Inbox, from anywhere, so an empty Inbox is always one key away.
       if (ui.detailId !== null) ui.set({ detailId: null })
       ui.set({ pane: 'tree' })
       return openDraft(env, { section: 'inbox', parentId: null })
     case 'new.below': {
-      if (ui.pane === 'day') return ui.focusDayAdd()
       // After the selected task's subtree at its level; with no selection, at the end of Inbox.
       const row = target(env)?.row
       return openDraft(

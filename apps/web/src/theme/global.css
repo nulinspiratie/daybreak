@@ -71,6 +71,12 @@ kbd {
   flex: 2 1 0;
 }
 
+.pane[data-active="true"] {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+  outline-offset: 0;
+}
+
 .pane__head {
   height: 52px;
   flex: none;

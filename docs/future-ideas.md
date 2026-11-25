@@ -54,7 +54,7 @@ Keys, decided 2026-11-09: **Ctrl+Shift+1–9** (Ctrl+1–9 alone switch browser 
 
 ## Right-click menu
 
-Right-clicking a task (in the tree or My Day) opens a small context menu with the actions you'd otherwise reach by key, each showing its key so the menu also teaches the shortcuts: Edit title (Enter), New task below (N), Today (T), Pick a day (D), Backlog / Off My Day (B), Doing (S), Worked on (W), Done (Space), Cancel (X), Open details (Ctrl+O), Open link (O), Delete (Del, or Shift+Del in My Day). Right-clicking also selects the row, and each item runs the same command as its key, so undo and the double-press on parents work as usual. Esc or a click elsewhere closes it; ↑↓ and Enter work inside it.
+Right-clicking a task (in the tree or My Day) opens a small context menu with its actions, showing the key where there is one: Edit title (Enter), New below (tree), Today (T), Pick a day (D), Backlog / Off My Day (B), Doing (S), Worked on (W), Done (Space), Cancel (X), Open details (Ctrl+O), Open link (O), Delete (Del, or Shift+Del in My Day). Right-clicking also selects the row, and each item runs the same command as its key or button, so undo and the double-press on parents work as usual. Esc or a click elsewhere closes it; ↑↓ and Enter work inside it.
 
 The browser's own menu is replaced only on task rows, so text fields keep copy and paste. List the menu next to the keys in [keyboard.md](keyboard.md) when it's built.
 

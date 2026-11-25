@@ -1,6 +1,7 @@
 import type { Task, TreeNode, TreeView } from '@daybreak/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { flushSync } from 'react-dom'
 import { ApiError, api, isUnreachable } from '../api/client'
 import { useDay, useMutate, useStatus, useTree } from '../api/hooks'
 import { toast } from '../shell/toastStore'
@@ -139,7 +140,13 @@ export function createKeyHandler(run: (cmd: Command) => void): (e: KeyboardEvent
     e.preventDefault()
     // A held Space must not count as the second press of a parent close, nor a held Del delete row after row.
     if (e.repeat && !repeats(cmd)) return
-    run(cmd)
+    if (cmd === 'pane.toggle') {
+      // The destination can replace the detail panel. Focus it before the next keypress.
+      flushSync(() => run(cmd))
+      document
+        .querySelector<HTMLElement>('.pane[data-active="true"]')
+        ?.focus({ preventScroll: true })
+    } else run(cmd)
   }
 }
 

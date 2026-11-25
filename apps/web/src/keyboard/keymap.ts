@@ -16,6 +16,7 @@ export type Command =
   | 'pane.toggle'
   | 'edit.start'
   | 'new.below'
+  | 'new.today'
   | 'schedule.today'
   | 'schedule.pick'
   | 'schedule.backlog'
@@ -73,7 +74,7 @@ const ctrlChord = (e: KeyLike, chord: Chord, shift: boolean) =>
 
 const LETTERS: Record<string, Command> = {
   m: 'pane.toggle',
-  n: 'new.below',
+  n: 'new.today',
   i: 'new.inbox',
   t: 'schedule.today',
   d: 'schedule.pick',

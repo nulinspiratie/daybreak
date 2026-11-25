@@ -94,12 +94,14 @@ tasks without subtasks".
 
 | Action | Tree | My Day | Mouse | Status |
 | --- | --- | --- | --- | --- |
-| New task below the selected one, same level | N | n/a | "New task" button | built |
+| New task below the selected one, same level | Enter to edit, then Enter for a sibling | n/a | "New below" button | built |
 | New task at the end of Inbox, from anywhere | I | I | "+" on the Inbox heading; the empty-Inbox line | built |
-| New task for today (goes to Inbox) | | N focuses the add field | The add field; title bar "Add to My Day" | built |
+| New task for today (goes to Inbox) | N | N | The add field; title bar "Add to My Day" | built |
 | New sibling while typing | Enter in edit mode | n/a | | built |
-| New child of the selected task | | n/a | | idea (today: N then Tab) |
+| New child of the selected task | | n/a | | idea (today: create a sibling, then Tab) |
 | Quick add from anywhere in Windows | | | | phase 6; shortcut unassigned |
+
+N, I and T work in navigate mode, not while typing. N opens the My Day field; Enter saves and selects the new row in My Day. I opens an unscheduled Inbox task. T schedules the selected task without switching panes. The accent outline shows which pane has the keyboard, and each pane's footer lists its own shortcuts.
 
 ## Editing text
 

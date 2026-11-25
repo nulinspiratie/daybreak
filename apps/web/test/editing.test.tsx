@@ -181,6 +181,7 @@ const ui = () => useUi.getState()
 const writes = () => fake().calls.filter((c) => c[0] !== 'GET')
 const editor = () => screen.getByRole('textbox') as HTMLInputElement
 const noEditor = () => expect(screen.queryByRole('textbox')).toBeNull()
+const newBelow = () => fireEvent.click(screen.getByRole('button', { name: 'New below' }))
 const MOD = IS_MAC ? { altKey: true } : { ctrlKey: true }
 
 /** A key press on the focused element (or the body), with React and pending microtasks flushed. */
@@ -310,9 +311,10 @@ afterEach(async () => {
 })
 
 describe('drafts', () => {
-  it('typing a list: N, "a", Enter, "b", Enter, Enter creates two tasks in order and ends with "b" selected', async () => {
+  it('typing a list below the selected task creates siblings in order and selects the last one', async () => {
     await start('c1')
-    await press('n')
+    await press('Enter')
+    await press('Enter')
     expect(editor().placeholder).toBe('New task')
     await type('a')
     await press('Enter')
@@ -343,7 +345,7 @@ describe('drafts', () => {
   it('typed faster than the server answers, the list keeps its order and selection moves to the real id', async () => {
     await start('c1')
     const answer = hold()
-    await press('n')
+    newBelow()
     await type('a')
     await press('Enter')
     await type('b')
@@ -367,7 +369,7 @@ describe('drafts', () => {
 
   it('Tab while typing a draft nests it under the previous sibling', async () => {
     await start('c1')
-    await press('n')
+    newBelow()
     await press('Tab')
     expect(ui().draft).toMatchObject({ parentId: 'c1', section: 'projects' })
     expect(editor().closest('[role=treeitem]')!.getAttribute('aria-level')).toBe('3')
@@ -384,7 +386,7 @@ describe('drafts', () => {
 
   it('Tab and Shift+Tab keep the text already typed in a draft', async () => {
     await start('c1')
-    await press('n')
+    newBelow()
     await type('Design')
     await press('Tab')
     expect(ui().draft).toMatchObject({ parentId: 'c1', section: 'projects' })
@@ -405,7 +407,7 @@ describe('drafts', () => {
 
   it('Shift+Tab on a draft moves it to the grandparent, after the old parent', async () => {
     await start('c2')
-    await press('n')
+    newBelow()
     await press('Tab', { shiftKey: true })
     expect(ui().draft).toMatchObject({ parentId: null, section: 'projects', afterId: 'p1' })
     await type('sibling')
@@ -420,7 +422,7 @@ describe('drafts', () => {
 
   it('Tab on a draft in Inbox does nothing; Mod+↑↓ on a draft is ignored', async () => {
     await start('i1')
-    await press('n')
+    newBelow()
     await press('Tab')
     await press('ArrowDown', MOD)
     await press('ArrowUp', MOD)
@@ -431,7 +433,7 @@ describe('drafts', () => {
 
   it('Esc on an empty draft discards and calls nothing', async () => {
     await start('i1')
-    await press('n')
+    newBelow()
     await press('Escape')
     await settle()
     expect(writes()).toEqual([])
@@ -441,7 +443,7 @@ describe('drafts', () => {
 
   it('Backspace on an empty draft discards it and edits the row above', async () => {
     await start('c1')
-    await press('n')
+    newBelow()
     await press('Backspace')
     expect(writes()).toEqual([])
     expect(ui()).toMatchObject({ draft: null, editing: { id: 'c1' }, treeSel: 'c1' })
@@ -450,7 +452,7 @@ describe('drafts', () => {
 
   it('ArrowUp on a draft with text creates it and edits the row above', async () => {
     await start('c1')
-    await press('n')
+    newBelow()
     await type('kept')
     await press('ArrowUp')
     expect(ui()).toMatchObject({ draft: null, editing: { id: 'c1' }, treeSel: 'c1' })
@@ -467,7 +469,7 @@ describe('drafts', () => {
     // set through the store: whatever the editor holds is sent unchanged, and the server cleans it.
     const pasted = '  line one\r\nline two\tthree  '
     await start('i1')
-    await press('n')
+    newBelow()
     act(() => ui().set({ editing: { ...ui().editing!, text: pasted } }))
     await press('Enter')
     await press('Escape')
@@ -478,14 +480,12 @@ describe('drafts', () => {
     expect(screen.getByText('line one line two three')).toBeTruthy()
   })
 
-  it('N with nothing selected and the New task button open a draft at the end of Inbox', async () => {
+  it('I and New below with nothing selected open a draft at the end of Inbox', async () => {
     await start(null)
-    await press('n')
+    await press('i')
     expect(ui().draft).toEqual({ section: 'inbox', parentId: null })
     await press('Escape')
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /New task/ }))
-    })
+    newBelow()
     expect(ui().draft).toEqual({ section: 'inbox', parentId: null })
     await type('from the button')
     await press('Escape')
@@ -632,7 +632,7 @@ describe('while writes are still queued', () => {
   it('Tab on a draft whose predecessor is still pending nests it under that task', async () => {
     await start('c1')
     const answer = hold()
-    await press('n')
+    newBelow()
     await type('a')
     await press('Enter')
     await press('Tab')
@@ -652,7 +652,7 @@ describe('while writes are still queued', () => {
   it('a refetch that lands mid-chain does not drop pending rows, so Tab still nests under the right task', async () => {
     await start('c1')
     const answer = hold()
-    await press('n')
+    newBelow()
     await type('a')
     await press('Enter')
     await type('b')
@@ -692,7 +692,7 @@ describe('while writes are still queued', () => {
       if (method === 'PATCH') await patched
       return serve(method, path, body as Record<string, unknown>)
     }
-    await press('n')
+    newBelow()
     await type('a')
     await press('Enter')
     await press('ArrowUp') // the empty draft is dropped and the pending "a" is edited
@@ -716,7 +716,7 @@ describe('while writes are still queued', () => {
   it('undoing the delete of a task created moments ago selects it by its real id', async () => {
     await start('c1')
     const answer = hold()
-    await press('n')
+    newBelow()
     await type('oops')
     await press('Escape')
     await press('Delete')
@@ -748,7 +748,7 @@ describe('a create the server refuses', () => {
     await start('c1')
     failFirstCreate()
     const answer = hold()
-    await press('n')
+    newBelow()
     await type('a')
     await press('Enter')
     await type('b')
@@ -776,7 +776,7 @@ describe('a create the server refuses', () => {
     await start('c1')
     failFirstCreate()
     const answer = hold()
-    await press('n')
+    newBelow()
     await type('a')
     await press('Enter')
     await press('Tab')
@@ -799,7 +799,7 @@ describe('a create the server refuses', () => {
     await start('c1')
     failFirstCreate()
     const answer = hold()
-    await press('n')
+    newBelow()
     await type('a')
     await press('Enter')
     answer()
@@ -837,7 +837,7 @@ describe('leaving the editor', () => {
 
   it('the window losing focus commits the draft', async () => {
     await start('c1')
-    await press('n')
+    newBelow()
     await type('quick')
     const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false)
     await act(async () => {

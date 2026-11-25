@@ -1,31 +1,45 @@
-import { useUi } from '../ui/store'
+import { useState } from 'react'
+import { IS_MAC } from '../keyboard/platform'
+import { type UiState, useUi } from '../ui/store'
 
 type Hint = readonly [key: string, label: string]
 
-const NAVIGATE: readonly Hint[] = [
+const MOD = IS_MAC ? 'Option' : 'Ctrl'
+const TREE: readonly Hint[] = [
+  ['I', 'New in Inbox'],
+  ['T', 'Add to My Day'],
   ['Enter', 'Edit'],
-  ['N', 'New'],
-  ['I', 'Inbox'],
   ['Tab', 'Indent'],
-  ['Ctrl+↑↓', 'Move'],
-  ['Ctrl+←→', 'Fold'],
-  ['Ctrl+Space', 'Switch pane'],
-  ['T', 'Today'],
-  ['D', 'Day'],
-  ['B', 'Backlog'],
-  ['S', 'Doing'],
-  ['W', 'Worked on'],
+  ['D', 'Pick day'],
+]
+const DAY: readonly Hint[] = [
+  ['N', 'New for today'],
+  [`${MOD}+↑↓`, 'Reorder'],
+  ['S', 'Start'],
   ['Space', 'Done'],
-  ['X', 'Cancel'],
+  ['Del', 'Off today'],
+]
+const MORE_TREE: readonly Hint[] = [
+  [`${MOD}+↑↓`, 'Move'],
+  [`${MOD}+←→`, 'Fold'],
+  ['B', 'Backlog'],
+  ['S', 'Start'],
+  ['Space', 'Done'],
   ['Del', 'Delete'],
+]
+const MORE_DAY: readonly Hint[] = [
+  ['Enter', 'Edit'],
+  ['D', 'Pick day'],
+  ['Shift+Del', 'Delete task'],
+]
+const MORE_SHARED: readonly Hint[] = [
+  ['W', 'Worked on'],
+  ['X', 'Cancel'],
   ['Ctrl+O', 'Details'],
+  ['O', 'Open link'],
   ['Z', 'Undo'],
 ]
-
-/** In My Day, Del takes the task off today; Shift+Del deletes it. */
-const NAVIGATE_DAY: readonly Hint[] = NAVIGATE.map(
-  ([key, label]): Hint => (key === 'Del' ? ['Del', 'Off My Day'] : [key, label]),
-)
+const SWITCH: Hint = ['Ctrl+Space', 'Switch pane']
 
 const EDIT: readonly Hint[] = [
   ['Enter', 'New below'],
@@ -39,13 +53,25 @@ const EDIT_DAY: readonly Hint[] = [
   ['Esc', 'Done'],
 ]
 
-/** The bar under the tree. Shows edit-mode hints while a title is being edited. */
-export function KeyHints() {
-  const editing = useUi((s) => s.editing !== null)
-  const inDay = useUi((s) => s.pane === 'day')
-  const hints = editing ? (inDay ? EDIT_DAY : EDIT) : inDay ? NAVIGATE_DAY : NAVIGATE
+const ADD: readonly Hint[] = [
+  ['Enter', 'Add to My Day'],
+  ['Esc', 'Back'],
+]
+
+export function KeyHints({ pane }: { pane: UiState['pane'] }) {
+  const [more, setMore] = useState(false)
+  const editing = useUi((s) => s.pane === pane && s.editing !== null)
+  const adding = useUi((s) => pane === 'day' && s.dayAdding)
+  const day = pane === 'day'
+  let hints = day ? DAY : TREE
+  if (adding) hints = ADD
+  else if (editing) hints = day ? EDIT_DAY : EDIT
+  else {
+    hints = [...hints, SWITCH]
+    if (more) hints = [...hints, ...(day ? MORE_DAY : MORE_TREE), ...MORE_SHARED]
+  }
   return (
-    <div className="keyhints" role="group" aria-label="Keyboard hints">
+    <div className="keyhints" role="group" aria-label={`${day ? 'My Day' : 'Tasks'} shortcuts`}>
       {editing && <span className="keyhints__mode">Editing</span>}
       {hints.map(([key, label]) => (
         <span className="keyhints__item" key={key}>
@@ -53,6 +79,19 @@ export function KeyHints() {
           {label}
         </span>
       ))}
+      {!editing && !adding && (
+        <button
+          type="button"
+          className="tb-link"
+          aria-expanded={more}
+          onClick={(e) => {
+            if (e.detail > 0) e.currentTarget.blur()
+            setMore(!more)
+          }}
+        >
+          {more ? 'Fewer shortcuts' : 'More shortcuts'}
+        </button>
+      )}
     </div>
   )
 }

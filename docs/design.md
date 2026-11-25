@@ -44,11 +44,12 @@ All text meets 4.5:1 contrast, including the palest day labels. Keep it that way
 - Custom title bar, 40 px: app icon (a sun rising over a horizon on a dawn-sky rounded square; `apps/web/public/daybreak-small.svg` at this size, `daybreak.svg` from 32 px up), app name, today's date, an "Add to My Day" button, a "Morning review" button, then Windows-style minimise / maximise / close (46 × 40 each).
 - Body: **tree on the left (~60%)**, **My Day on the right (~40%)**.
 - **Task detail opens in place of My Day**, so the tree never shrinks. Esc returns to My Day.
-- A bar of key hints sits under the tree: Enter Edit · N New · I Inbox · Tab Indent · Ctrl+↑↓ Move · Ctrl+←→ Fold · Ctrl+Space Switch pane · T Today · D Day · B Backlog · S Doing · W Worked on · Space Done · X Cancel · Del Delete · Ctrl+O Details · Z Undo. In My Day, Del reads "Off My Day". While a title is being edited it shows an accent "EDITING" badge and the edit-mode hints (Enter New below · Tab Indent · Esc Done).
+- An accent outline marks the pane that receives keyboard commands, even when it has no rows. Only that pane highlights its selected row. Switching panes restores the other pane's selection.
+- Each pane has its own shortcut footer. Tasks shows Inbox capture, adding the selection to My Day, editing, indenting and picking a day. My Day shows capture for today, reordering, starting, completing and taking a task off today. Both show Ctrl+Space to switch panes. "More shortcuts" expands the secondary actions in that pane. While typing, the active footer shows only the keys for the field.
 
 ### Tree
 
-- Header: "Tasks", a "Show completed" toggle with the count of hidden done tasks, "New task" (N), and one fold button: "Collapse all" while any parent is open, then "Expand all" (chevrons turned round) to open every parent again.
+- Header: "Tasks", a "Show completed" toggle with the count of hidden done tasks, "New below", and one fold button: "Collapse all" while any parent is open, then "Expand all" (chevrons turned round) to open every parent again. "New below" adds a sibling of the selection, or an Inbox task if nothing is selected. With the keyboard, Enter edits the selected title and a second Enter opens its new sibling.
 - Two section headers: **INBOX** (with open count and a small "+" that adds a task to Inbox, like I) and **PROJECTS** (with count). 11 px, semibold, uppercase, 0.04em letter spacing, text2.
 - An empty Inbox shows a dashed 26 px line in its place: "Inbox is empty · I or click to add a task". Clicking it adds a task. It is also the drop target for an empty Inbox: while a task that can go there is dragged over it (or over the Projects heading from below), it turns accentSoft with an accent border, says "Moves to Inbox", and shows the usual insertion line with its ring at level 1; the rows stay put.
 - Double-click on a title edits it. Double-click elsewhere on a parent row folds or unfolds it.
@@ -71,7 +72,7 @@ A fixed column (about 40–52 px, right-aligned, tabular numbers, 11 px) left of
 - Header: "My Day", the date, "N of M done" and a 4 px progress bar (cancelled items are left out of both numbers).
 - **Rows are 44–46 px**: drag handle on hover, 18 px round checkbox, then two lines: the grey path (10.5–12 px, text3) above the title (13.5 px).
 - A Doing row gets the `doing` fill and a semibold title. A "Start" (S) action appears on hover for open items.
-- Inline add at the bottom ("N" to focus): new items go to Inbox, scheduled today.
+- Inline add at the bottom: in navigate mode, N goes straight here from either pane, including when details are open. Enter saves the task in Inbox, scheduled today, and selects it in My Day so S can start it or Mod+↑↓ can reorder it. Esc leaves the field without adding a task.
 - Del (or B) takes the selected task off today and shows "Removed '…' from My Day · Undo (Z)". The task stays in the tree. Shift+Del deletes the task itself.
 - Dragging a My Day row onto the tree also takes it off today. While it's over the tree, the tree gets a grey frame, the card's title is struck through with "Remove from My Day" in red under it, and the bar under the tree says "Remove from My Day · the task stays in the tree · Esc cancels".
 - Double-click on a title edits it.
@@ -178,7 +179,7 @@ The bar: as good as an outliner like Logseq without touching the mouse. One lett
 | Tab / Shift+Tab | Indent / outdent (tree only; nothing in Inbox, which is flat) |
 | Ctrl+Space or M | Jump between Tasks and My Day (keeps each pane's last selection; a pane with none, or whose selection is gone, selects its first row). Ctrl+Space works from focused buttons and links too; neither shortcut interrupts text editing |
 | Enter or F2 | Edit title |
-| N | New task below the selected one (tree) / focus the add field (My Day) |
+| N | Focus the My Day add field from either pane |
 | I | New task at the end of Inbox, from anywhere (also the "+" on the Inbox heading) |
 | T | Schedule today (append to the end of My Day) |
 | D | Pick a day |

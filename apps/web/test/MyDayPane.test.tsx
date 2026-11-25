@@ -57,9 +57,10 @@ const day = (): DayView => ({
 function Harness() {
   useDrainInvalidation()
   useKeyboard()
+  const detailId = useUi((s) => s.detailId)
   return (
     <>
-      <MyDayPane />
+      {detailId === null && <MyDayPane />}
       {withTree && <TreePane />}
       <ConfirmLive />
     </>
@@ -91,7 +92,7 @@ async function start(rows: DayItem[], selected: string | null = null) {
     </QueryClientProvider>,
   )
   await screen.findByText('Monday 9 November')
-  if (rows.length > 0) await screen.findByText(rows[0]!.task.title)
+  if (rows.length > 0) await within(screen.getByRole('list')).findByText(rows[0]!.task.title)
   else await screen.findByText(/Drag tasks in/)
   act(() => ui().set({ pane: 'day', daySel: selected }))
 }
@@ -101,7 +102,7 @@ beforeEach(() => {
   withTree = false
   resetPendingIds()
   fake().calls.length = 0
-  fake().reply = async (method, path) => {
+  fake().reply = async (method, path, body) => {
     if (method === 'GET' && path === '/api/status')
       return { today: TODAY, needsReview: false, dayStartsAt: '04:00' }
     if (method === 'GET' && path.startsWith('/api/day/')) return day()
@@ -111,8 +112,18 @@ beforeEach(() => {
         : []
       return { today: TODAY, inbox, projects: [], hiddenCompletedCount: 0 }
     }
-    if (method === 'POST' && path === '/api/tasks') return { id: 'new1' }
+    if (method === 'POST' && path === '/api/tasks') {
+      if (gate) await gate
+      const task = item(`new${items.length}`, {
+        title: (body as { title: string }).title,
+        section: 'inbox',
+      })
+      items = [...items, task]
+      return task.task
+    }
     if (method === 'PATCH' && gate) await gate
+    if (method === 'PATCH' && typeof body === 'object' && body !== null && 'status' in body)
+      return { changedIds: [path.split('/').at(-1)] }
     return {}
   }
   useUi.getState().set({
@@ -123,7 +134,7 @@ beforeEach(() => {
     draft: null,
     confirm: null,
     detailId: null,
-    dayAddNonce: 0,
+    dayAdding: false,
   })
   toast.dismiss()
 })
@@ -265,8 +276,8 @@ describe('keys in the day pane', () => {
 })
 
 describe('add field', () => {
-  it('adding "Order a spare SMA torque wrench" posts inbox + today and clears the field', async () => {
-    await start([item('a')])
+  it('Enter adds to Inbox for today, then S starts the new row rather than the old selection', async () => {
+    await start([item('a')], 'a')
     const input = addField()
     input.focus()
     fireEvent.change(input, { target: { value: 'Order a spare SMA torque wrench' } })
@@ -282,7 +293,45 @@ describe('add field', () => {
       ],
     ])
     expect(addField().value).toBe('')
+    await waitFor(() =>
+      expect(
+        screen.getByText('Order a spare SMA torque wrench').closest('[aria-current=true]'),
+      ).not.toBeNull(),
+    )
+    await press('s')
+    expect(writes().at(-1)).toEqual(['POST', '/api/tasks/new1/mark', { mark: 'doing' }])
+  })
+
+  it.each([
+    false,
+    true,
+  ])('N from Tasks opens the My Day field (detail open: %s)', async (detailOpen) => {
+    withTree = true
+    await start([item('a')])
+    act(() => ui().set({ pane: 'tree', treeSel: 'a', detailId: detailOpen ? 'a' : null }))
+    await press('n')
     expect(document.activeElement).toBe(addField())
+    expect(ui()).toMatchObject({ pane: 'day', treeSel: 'a', draft: null })
+    expect(writes()).toEqual([])
+  })
+
+  it('a slow add does not take the selection back after leaving the field', async () => {
+    await start([item('a'), item('b')], 'a')
+    let finish = () => {}
+    gate = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    try {
+      await press('n')
+      fireEvent.change(addField(), { target: { value: 'New task for today' } })
+      await press('Enter')
+      await press('Escape')
+      await press('ArrowDown')
+    } finally {
+      finish()
+    }
+    await screen.findByText('New task for today')
+    expect(ui().daySel).toBe('b')
   })
 
   it('an empty or blank title does nothing', async () => {
@@ -481,6 +530,33 @@ describe('inline title edit', () => {
 })
 
 describe('a task listed in both panes', () => {
+  it('switching panes moves the highlight, remembers each selection and leaves local hints in place', async () => {
+    withTree = true
+    await start([item('a'), item('b')], 'b')
+    const tree = screen.getByRole('region', { name: 'Task tree' })
+    const day = screen.getByRole('region', { name: 'My Day' })
+    fireEvent.click(within(tree).getByText('Title a'))
+    expect(within(tree).getByRole('treeitem', { selected: true }).dataset.id).toBe('a')
+    expect(day.querySelector('[aria-current=true]')).toBeNull()
+    const treeHints = within(tree).getByRole('group', { name: /shortcuts/i })
+    const dayHints = within(day).getByRole('group', { name: /shortcuts/i })
+    expect(within(treeHints).getByText('Indent')).toBeTruthy()
+    expect(within(dayHints).queryByText('Indent')).toBeNull()
+    expect(within(dayHints).getByText('Off today')).toBeTruthy()
+    fireEvent.click(within(dayHints).getByRole('button', { name: 'More shortcuts' }))
+    expect(within(dayHints).getByText('Delete task')).toBeTruthy()
+    expect(within(treeHints).queryByText('Open link')).toBeNull()
+    const treeButton = within(tree).getByRole('button', { name: /Show completed/ })
+    act(() => treeButton.focus())
+    await press(' ', { ctrlKey: true })
+    expect(document.activeElement).toBe(day)
+    expect(within(tree).queryByRole('treeitem', { selected: true })).toBeNull()
+    expect(day.querySelector<HTMLElement>('[aria-current=true]')?.dataset.id).toBe('b')
+    await press(' ', { ctrlKey: true })
+    expect(document.activeElement).toBe(tree)
+    expect(within(tree).getByRole('treeitem', { selected: true }).dataset.id).toBe('a')
+  })
+
   it('is edited only in the active pane, with one editor and focus kept', async () => {
     withTree = true
     await start([item('a')], 'a')

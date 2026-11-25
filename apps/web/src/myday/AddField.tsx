@@ -7,26 +7,24 @@ import { useUi } from '../ui/store'
 import { recorded } from '../undo/history'
 
 /**
- * The inline add at the bottom of My Day. N (or the title bar's "Add to My Day") focuses it;
- * Enter creates an Inbox task scheduled today and keeps the focus; Esc goes back to navigate mode.
+ * N opens this field from either pane. After saving, the new row receives the next command.
  */
 export function AddField({ today }: { today: string }) {
   const [text, setText] = useState('')
   const ref = useRef<HTMLInputElement>(null)
-  const nonce = useUi((s) => s.dayAddNonce)
-  const seen = useRef(nonce)
+  const adding = useUi((s) => s.dayAdding)
+  const revision = useRef(0)
   const setUi = useUi((s) => s.set)
   const mutate = useMutate()
 
   useEffect(() => {
-    if (nonce === seen.current) return
-    seen.current = nonce
-    ref.current?.focus()
-  }, [nonce])
+    if (adding) ref.current?.focus()
+  }, [adding])
 
   const add = () => {
     const title = text.trim()
     if (title === '' || today === '') return
+    const submitted = ++revision.current
     setText('')
     // Undo deletes the new task, redo brings it back.
     let id: string | undefined
@@ -47,12 +45,20 @@ export function AddField({ today }: { today: string }) {
         id = task.id
         return task
       },
-    ).catch((e: unknown) => {
-      console.error(e)
-      toast.show({ message: `Couldn't save '${title}'` })
-      // Put the title back for a retry, unless something else has been typed meanwhile.
-      setText((now) => (now === '' ? title : now))
-    })
+    ).then(
+      (task) => {
+        const field = ref.current
+        // A delayed save must not interrupt another title or take focus back from another pane.
+        if (!field || document.activeElement !== field || revision.current !== submitted) return
+        setUi({ daySel: task.id })
+        field.closest('section')?.focus({ preventScroll: true })
+      },
+      (e: unknown) => {
+        console.error(e)
+        toast.show({ message: `Couldn't save '${title}'` })
+        setText((now) => (now === '' ? title : now))
+      },
+    )
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -84,9 +90,16 @@ export function AddField({ today }: { today: string }) {
         placeholder="Add to My Day — goes to Inbox, scheduled today"
         autoComplete="off"
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          revision.current++
+          setText(e.target.value)
+        }}
         onKeyDown={onKeyDown}
-        onFocus={() => setUi({ pane: 'day' })}
+        onFocus={() => setUi({ pane: 'day', dayAdding: true })}
+        onBlur={() => {
+          revision.current++
+          setUi({ dayAdding: false })
+        }}
       />
       <span className="dayadd__key" aria-hidden="true">
         N
