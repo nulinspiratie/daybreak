@@ -132,11 +132,11 @@ A task with subtasks can't go into Inbox (Inbox is flat). Dragged there, the row
 - **Current item:** a white card, 12 px radius, 2 px accent ring, soft shadow. Path on top with "3 of 7" on the right, the title at 20 px semibold, an optional "Worked on Monday · Continue today?" chip, an optional note, then the action buttons, each with its key cap (T Today / D Another day / B Backlog / Space Done / X Cancel). The first button is primary blue. Cancel text is red. On an item decided already (reached with ↑↓), the outcome chip sits left of "3 of 7" and the chosen button has a 2 px accent ring; pressing another choice replaces it.
 - **Upcoming rows:** 38 px, empty round checkbox, title, short project name on the right.
 - **End row:** "N tasks for today" with a "Start the day · Space" button; it turns blue once everything is sorted. ↓ past the last item reaches it (a 2 px accent ring); the card goes there by itself once everything is sorted, and Space there starts the day.
-- **Key legend** on the right (220 px), key caps wrapping onto two lines: T D B Space X ↑↓ labelled "Today", "Another day", "Backlog", "Done", "Cancel", "Move", then: "After D: 1–9 pick today up to 8 days out, or move with the arrows and press Enter. Z undoes the last choice. ↑↓ go back to an item to change its choice. On the last row, Space starts the day." The screen never changes during the review; the list just runs on, and items keep their place once decided.
+- **Key legend** on the right (220 px), key caps wrapping onto two lines: T D B Space X ↑↓ labelled "Today", "Another day", "Backlog", "Done", "Cancel", "Move", then: "After D: 1 = Mon, 2 = Tue, ... 7 = Sun, always after today, or move with the arrows and press Enter. Z undoes the last choice. ↑↓ go back to an item to change its choice. On the last row, Space starts the day." The screen never changes during the review; the list just runs on, and items keep their place once decided.
 
 ### Day picker
 
-Opens inside the current card (about 620 × 330) on D in the review, or from D in the tree. A calendar grid starting today, where each day shows how many tasks are already on it, so you can spread the load. Keys: 1–9 for today up to 8 days out, arrows to move (←→ one day, ↑↓ one week), Enter to pick, Esc to close. In the tree's version there's also "No day" to clear. It should also accept typed input like "fri", "tomorrow" or "20 nov".
+Opens inside the current card (about 620 × 330) on D in the review, or from D in the tree. A calendar grid starting with the current week, where each day shows how many tasks are already on it, so you can spread the load. Keys: 1 = Monday, 2 = Tuesday, through 7 = Sunday. Each key picks the next occurrence strictly after today; today's weekday picks seven days ahead. The quick list shows tomorrow through seven days ahead in chronological order, with matching weekday key badges in the calendar. On Friday the list's keys are 6, 7, 1, 2, 3, 4, 5. Today remains selectable in the calendar, with arrows or typed input, and through the separate Today action. Arrows move (←→ one day, ↑↓ one week), Enter picks, Esc closes. In the tree's version there's also "No day" to clear. Typed input accepts "fri", "tomorrow" or "20 nov"; 8 and 9 are ordinary text. A quick-pick digit waits 400 ms before committing, or commits immediately on Enter; another character cancels the quick pick so numeric dates still work.
 
 ## My Day pop-up
 
@@ -238,7 +238,7 @@ Dark toast at the bottom of the window, same style as the quick-add toast: "Dele
 
 ### Morning review
 
-T Today · D Another day · B Backlog · Space Done · X Cancel · Z Undo · ↑↓ Move the card (decided items too, to change them) · Space on the end row: Start the day (once sorted). In the day picker: 1–9, arrows, Enter, Esc.
+T Today · D Another day · B Backlog · Space Done · X Cancel · Z Undo · ↑↓ Move the card (decided items too, to change them) · Space on the end row: Start the day (once sorted). In the day picker: 1 = Monday through 7 = Sunday (always after today), arrows, Enter, Esc.
 
 ### Global
 

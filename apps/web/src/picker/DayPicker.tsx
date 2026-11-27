@@ -9,9 +9,9 @@ import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { useDayCounts } from '../api/hooks'
 import { dayGrid, MONTH_NAMES, monthShort, WEEKDAYS } from './dayGrid'
 
-/** Four weeks and a bit: the quick list covers 9 days, the calendar a month ahead. */
+/** Four weeks and a bit: the quick list covers a week, the calendar a month ahead. */
 export const GRID_WEEKS = 5
-/** A 1 to 9 key on an empty field is a quick pick that commits after this long, unless more is typed (R31). */
+/** A 1 to 7 key on an empty field is a quick pick that commits after this long, unless more is typed (R31). */
 export const QUICK_PICK_MS = 400
 /** Up to this many tasks on a day show as dots; more show the number. */
 const MAX_DOTS = 4
@@ -19,6 +19,7 @@ const MOVES: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -
 
 const dayNum = (date: ISODate) => Number(date.slice(8, 10))
 const short = (date: ISODate) => `${weekdayName(date, 'short')} ${dayNum(date)}`
+const weekdayKey = (date: ISODate) => WEEKDAYS.indexOf(weekdayName(date, 'short')) + 1
 const load = (n: number) => (n <= MAX_DOTS ? '•'.repeat(n) : String(n))
 const tasks = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`
 
@@ -42,7 +43,7 @@ export interface DayPickerProps {
 }
 
 /**
- * The day picker: a quick list for 1 to 9, a calendar from this week, and a text field ("fri",
+ * The day picker: weekday quick picks for 1 to 7, a calendar from this week, and a text field ("fri",
  * "20 nov"). It has no position of its own; the main window floats it (PickerHost), the review
  * puts it inline. Its input takes focus and owns the keys while it is open.
  *
@@ -132,9 +133,9 @@ export function DayPicker({
       cancelQuick()
       return setText('')
     }
-    if (/^[1-9]$/.test(e.key) && text === '' && e.target === inputRef.current) {
+    if (/^[1-7]$/.test(e.key) && text === '' && e.target === inputRef.current) {
       handled()
-      return quickPick(addDays(today, Number(e.key) - 1), e.key)
+      return quickPick(parseDayInput(WEEKDAYS[Number(e.key) - 1]!, today)!, e.key)
     }
     const step = MOVES[e.key]
     if (step === undefined) return
@@ -149,7 +150,7 @@ export function DayPicker({
     setHighlight(next < today ? today : next > last ? last : next)
   }
 
-  const quick = Array.from({ length: 9 }, (_, i) => addDays(today, i))
+  const quick = Array.from({ length: 7 }, (_, i) => addDays(today, i + 1))
   const month = `${MONTH_NAMES[Number(highlight.slice(5, 7)) - 1]} ${highlight.slice(0, 4)}`
   const status = counts.isError ? 'Counts unavailable' : counts.isPending ? 'Loading counts…' : null
 
@@ -157,8 +158,8 @@ export function DayPicker({
     // biome-ignore lint/a11y/noStaticElementInteractions: keys from the input and buttons bubble to this one handler
     <div className="picker" onKeyDown={onKeyDown}>
       <div className="picker__quick">
-        <span className="picker__cap">Next 9 days</span>
-        {quick.map((d, i) => (
+        <span className="picker__cap">Next 7 days</span>
+        {quick.map((d) => (
           <button
             key={d}
             type="button"
@@ -168,7 +169,7 @@ export function DayPicker({
             onMouseMove={() => d !== highlight && setHighlight(d)}
             tabIndex={-1}
           >
-            <span className="picker__qkey">{i + 1}</span>
+            <span className="picker__qkey">{weekdayKey(d)}</span>
             <span className="picker__qlabel">{longLabel(d, today)}</span>
             <span className="picker__load" role="img" aria-label={tasks(byDay[d] ?? 0)}>
               {load(byDay[d] ?? 0)}
@@ -243,7 +244,7 @@ export function DayPicker({
                 tabIndex={-1}
                 onClick={() => onPick(date)}
               >
-                {off >= 0 && off <= 8 && <span className="picker__dkey">{off + 1}</span>}
+                {off >= 1 && off <= 7 && <span className="picker__dkey">{weekdayKey(date)}</span>}
                 <span className="picker__num">
                   {dayNum(date) === 1 ? `1 ${inMonthLabel}` : dayNum(date)}
                 </span>
@@ -255,7 +256,8 @@ export function DayPicker({
           })}
         </div>
         <span className="picker__foot">
-          1–9 = today … 8 days out. Dots = tasks already on that day. Esc closes.
+          1 = Mon, 2 = Tue, … 7 = Sun, always after today. Dots = tasks already on that day. Esc
+          closes.
           {status && (
             <span className="picker__status" role="status">
               {' '}

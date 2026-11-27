@@ -100,7 +100,7 @@ Choices for a leftover item, left hand only. The letters mean the same as in the
 | Key | Choice | Effect |
 | --- | --- | --- |
 | T | Today | Scheduled today, appended to the end of My Day |
-| D | Another day | Opens the day picker: 1–9 = today up to 8 days out, or arrows then Enter; Esc closes |
+| D | Another day | Opens the day picker: 1 = Monday through 7 = Sunday, picking the next occurrence strictly after today, or arrows then Enter; Esc closes |
 | B | Backlog | Scheduled day cleared |
 | X | Cancel | Status cancelled; kept in the tree history and the log |
 | Space | Done | Status done (with its open subtasks), for work finished but not ticked off. The scheduled day stays as it was |

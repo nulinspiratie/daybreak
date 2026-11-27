@@ -408,9 +408,9 @@ export function ReviewScreen() {
             ))}
           </div>
           <p className="review__hint">
-            After D: 1–9 pick today up to 8 days out, or move with the arrows and press Enter. Z
-            undoes the last choice. ↑↓ go back to an item to change its choice. On the last row,
-            Space starts the day.
+            After D: 1 = Mon, 2 = Tue, … 7 = Sun, always after today, or move with the arrows and
+            press Enter. Z undoes the last choice. ↑↓ go back to an item to change its choice. On
+            the last row, Space starts the day.
           </p>
         </aside>
       </div>

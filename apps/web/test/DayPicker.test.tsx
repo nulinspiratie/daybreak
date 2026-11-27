@@ -16,12 +16,12 @@ const TODAY = '2026-11-09' // a Monday
 let onPick: ReturnType<typeof vi.fn<(d: string | null) => void>>
 let onClose: ReturnType<typeof vi.fn<() => void>>
 
-function mount(props: { allowNoDay?: boolean; initial?: string | null } = {}) {
+function mount(props: { allowNoDay?: boolean; initial?: string | null; today?: string } = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={qc}>
       <DayPicker
-        today={TODAY}
+        today={props.today ?? TODAY}
         allowNoDay={props.allowNoDay ?? true}
         initial={props.initial}
         onPick={onPick}
@@ -57,7 +57,66 @@ describe('DayPicker', () => {
     expect(mount()).toBe(document.activeElement)
   })
 
-  it('pressing 3 types it, highlights today+2 and picks it after the delay', () => {
+  it.each([
+    ['2026-11-27', '1', '2026-11-30'],
+    ['2026-11-27', '2', '2026-12-01'],
+    ['2026-11-27', '3', '2026-12-02'],
+    ['2026-11-27', '4', '2026-12-03'],
+    ['2026-11-27', '5', '2026-12-04'],
+    ['2026-11-27', '6', '2026-11-28'],
+    ['2026-11-27', '7', '2026-11-29'],
+    ['2026-11-09', '1', '2026-11-16'],
+    ['2026-11-29', '1', '2026-11-30'],
+    ['2026-12-31', '5', '2027-01-01'],
+  ])('on %s, key %s picks the next matching weekday %s', (today, digit, expected) => {
+    const input = mount({ today })
+    key(input, digit)
+    wait(QUICK_PICK_MS)
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(expected)
+  })
+
+  it('offers seven chronological quick days with matching calendar shortcuts', () => {
+    mount({ today: '2026-11-27' })
+    const rows = [...document.querySelectorAll<HTMLButtonElement>('.picker__q')]
+    expect(rows.map((row) => row.querySelector('.picker__qkey')?.textContent)).toEqual([
+      '6',
+      '7',
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+    ])
+    for (const row of rows) {
+      fireEvent.click(row)
+    }
+    expect(onPick.mock.calls).toEqual([
+      ['2026-11-28'],
+      ['2026-11-29'],
+      ['2026-11-30'],
+      ['2026-12-01'],
+      ['2026-12-02'],
+      ['2026-12-03'],
+      ['2026-12-04'],
+    ])
+    const cells = [...screen.getByRole('group', { name: 'Days' }).querySelectorAll('button')]
+    expect(
+      cells
+        .filter((cell) => cell.querySelector('.picker__dkey'))
+        .map((cell) => cell.querySelector('.picker__dkey')?.textContent),
+    ).toEqual(['6', '7', '1', '2', '3', '4', '5'])
+    expect(screen.getByRole('button', { name: /^Today/ }).querySelector('.picker__dkey')).toBeNull()
+  })
+
+  it.each(['8', '9'])('%s is ordinary text rather than a quick pick', (digit) => {
+    const input = mount()
+    key(input, digit)
+    wait(QUICK_PICK_MS)
+    expect(input.value).toBe(digit)
+    expect(onPick).not.toHaveBeenCalled()
+  })
+
+  it('pressing 3 types it, highlights Wednesday and picks it after the delay', () => {
     const input = mount()
     key(input, '3')
     expect(input.value).toBe('3')
