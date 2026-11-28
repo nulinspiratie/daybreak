@@ -399,16 +399,20 @@ describe('add field', () => {
     { reviewOpen: true },
     { picker: { taskId: 'a', allowNoDay: true } },
     { dragging: true },
-    { confirm: { id: 'a', status: 'done' as const, openCount: 2, until: Date.now() + 4000 } },
+    { confirm: { id: 'a', status: 'done' as const, openCount: 2, until: 0 } },
   ])('returning does not interrupt an active interaction: %j', async (state) => {
     await start([item('a')])
-    act(() => ui().set(state))
+    const interaction =
+      state.confirm !== undefined
+        ? { ...state, confirm: { ...state.confirm, until: Date.now() + 4000 } }
+        : state
+    act(() => ui().set(interaction))
     fireEvent.focus(window)
     await flush()
     expect(document.activeElement).not.toBe(
       screen.queryByRole('textbox', { name: 'Add to My Day' }),
     )
-    expect(ui()).toMatchObject(state)
+    expect(ui()).toMatchObject(interaction)
   })
 
   it('returning leaves another focused text field alone', async () => {
