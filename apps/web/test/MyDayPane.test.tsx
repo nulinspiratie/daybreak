@@ -137,6 +137,9 @@ beforeEach(() => {
     draft: null,
     confirm: null,
     detailId: null,
+    reviewOpen: false,
+    picker: null,
+    dragging: false,
     dayAdding: false,
     showCompleted: false,
     clearedTree: new Map(),
@@ -365,6 +368,122 @@ describe('keys in the day pane', () => {
 })
 
 describe('add field', () => {
+  it('returning to the window focuses capture without changing either selection', async () => {
+    await start([item('a')], 'a')
+    act(() => ui().set({ pane: 'tree', treeSel: 'a' }))
+    expect(document.activeElement).not.toBe(addField())
+    fireEvent.focus(window)
+    await waitFor(() => expect(document.activeElement).toBe(addField()))
+    expect(ui()).toMatchObject({ pane: 'day', treeSel: 'a', daySel: 'a' })
+    expect(writes()).toEqual([])
+  })
+
+  it('returning preserves an unfinished capture and its caret', async () => {
+    await start([])
+    const input = addField()
+    act(() => input.focus())
+    fireEvent.change(input, { target: { value: 'Finish the draft' } })
+    input.setSelectionRange(6, 6)
+    fireEvent.blur(window)
+    fireEvent.focus(window)
+    await flush()
+    expect(document.activeElement).toBe(input)
+    expect(input.value).toBe('Finish the draft')
+    expect(input.selectionStart).toBe(6)
+  })
+
+  it.each([
+    { editing: { id: 'a', initial: 'Title a', text: 'Updated title' } },
+    { draft: { section: 'inbox' as const, parentId: null } },
+    { detailId: 'a' },
+    { reviewOpen: true },
+    { picker: { taskId: 'a', allowNoDay: true } },
+    { dragging: true },
+    { confirm: { id: 'a', status: 'done' as const, openCount: 2, until: Date.now() + 4000 } },
+  ])('returning does not interrupt an active interaction: %j', async (state) => {
+    await start([item('a')])
+    act(() => ui().set(state))
+    fireEvent.focus(window)
+    await flush()
+    expect(document.activeElement).not.toBe(
+      screen.queryByRole('textbox', { name: 'Add to My Day' }),
+    )
+    expect(ui()).toMatchObject(state)
+  })
+
+  it('returning leaves another focused text field alone', async () => {
+    await start([item('a')])
+    const other = document.createElement('textarea')
+    document.body.append(other)
+    try {
+      other.focus()
+      fireEvent.focus(window)
+      await flush()
+      expect(document.activeElement).toBe(other)
+    } finally {
+      other.remove()
+    }
+  })
+
+  it('a click that activates the window keeps its task selection instead of focusing capture', async () => {
+    await start([item('a'), item('b')], 'a')
+    const row = screen.getByText('Title b')
+    fireEvent.pointerDown(row)
+    fireEvent.focus(window)
+    fireEvent.click(row)
+    await flush()
+    expect(document.activeElement).not.toBe(addField())
+    expect(ui().daySel).toBe('b')
+  })
+
+  it.each([
+    'pointerdown',
+    'keydown',
+    'blur',
+  ])('%s while the return status is loading cancels automatic capture', async (event) => {
+    await start([item('a'), item('b')], 'a')
+    const reply = fake().reply
+    let finish = () => {}
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    fake().reply = async (method, path, body) => {
+      if (path === '/api/status') await pending
+      return reply(method, path, body)
+    }
+    const statusCalls = fake().calls.filter(([, path]) => path === '/api/status').length
+    fireEvent.focus(window)
+    await waitFor(() =>
+      expect(fake().calls.filter(([, path]) => path === '/api/status').length).toBe(
+        statusCalls + 1,
+      ),
+    )
+    if (event === 'pointerdown') {
+      fireEvent.pointerDown(screen.getByText('Title b'))
+      fireEvent.click(screen.getByText('Title b'))
+    } else if (event === 'keydown') {
+      await press('ArrowDown')
+    } else {
+      fireEvent.blur(window)
+    }
+    finish()
+    await flush()
+    expect(document.activeElement).not.toBe(addField())
+    if (event !== 'blur') expect(ui().daySel).toBe('b')
+  })
+
+  it('checks the current day before capture and gives a due review precedence', async () => {
+    await start([item('a')])
+    const reply = fake().reply
+    fake().reply = (method, path, body) =>
+      path === '/api/status'
+        ? { today: '2026-11-10', needsReview: true, dayStartsAt: '04:00' }
+        : reply(method, path, body)
+    fireEvent.focus(window)
+    await waitFor(() => expect(screen.getByText('Tuesday 10 November')).toBeTruthy())
+    expect(document.activeElement).not.toBe(addField())
+  })
+
   it('Enter adds to Inbox for today, then S starts the new row rather than the old selection', async () => {
     await start([item('a')], 'a')
     const input = addField()

@@ -1,7 +1,7 @@
 import type { Task } from '@daybreak/core'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
-import { useMutate } from '../api/hooks'
+import { useMutate, useStatus } from '../api/hooks'
 import { toast } from '../shell/toastStore'
 import { useUi } from '../ui/store'
 import { recorded } from '../undo/history'
@@ -16,10 +16,72 @@ export function AddField({ today }: { today: string }) {
   const revision = useRef(0)
   const setUi = useUi((s) => s.set)
   const mutate = useMutate()
+  const { refetch: refreshStatus } = useStatus()
 
   useEffect(() => {
     if (adding) ref.current?.focus()
   }, [adding])
+
+  useEffect(() => {
+    let revision = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const cancel = () => {
+      revision++
+      clearTimeout(timer)
+    }
+    const available = () => {
+      const ui = useUi.getState()
+      const active = document.activeElement
+      return (
+        !ui.reviewOpen &&
+        ui.detailId === null &&
+        ui.editing === null &&
+        ui.draft === null &&
+        ui.picker === null &&
+        !ui.dragging &&
+        ui.confirm === null &&
+        !(
+          active instanceof HTMLElement &&
+          (active.isContentEditable || active.matches('input, textarea, select'))
+        )
+      )
+    }
+    const wake = (event: Event) => {
+      if (event.target !== event.currentTarget || !available()) return
+      cancel()
+      const request = revision
+      // Let the click that activated the window take precedence over automatic capture.
+      timer = setTimeout(() => {
+        void refreshStatus().then(({ data, error }) => {
+          if (error) {
+            console.error(error)
+            toast.show({ message: "Couldn't check today's status" })
+            return
+          }
+          if (request !== revision || !data || data.needsReview || !available()) return
+          ref.current?.focus()
+        })
+      }, 0)
+    }
+    const sleep = (event: Event) => {
+      if (event.target === event.currentTarget) cancel()
+    }
+    window.addEventListener('focus', wake)
+    window.addEventListener('blur', sleep)
+    window.addEventListener('pointerdown', cancel, true)
+    window.addEventListener('click', cancel, true)
+    window.addEventListener('keydown', cancel, true)
+    window.addEventListener('focusin', cancel)
+    return () => {
+      cancel()
+      window.removeEventListener('focus', wake)
+      window.removeEventListener('blur', sleep)
+      window.removeEventListener('pointerdown', cancel, true)
+      window.removeEventListener('click', cancel, true)
+      window.removeEventListener('keydown', cancel, true)
+      window.removeEventListener('focusin', cancel)
+    }
+  }, [refreshStatus])
 
   const add = () => {
     const title = text.trim()
