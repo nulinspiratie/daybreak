@@ -319,3 +319,4 @@ Still open:
 11. Daily logs are written only for days that have events (section 6). A day the app was never opened, such as a sick day, gets no log, even if tasks were scheduled for it and the next morning's review moved or cancelled them. Those decisions do record which day the task was planned for, so such days could get a log listing just the missed work. Decide after real use.
 12. Reopening one subtask with Space leaves its done parent done, so an open task can sit under a closed project. Decide whether reopening a child should reopen its parent too.
 14. With `dayStartsAt` set between 02:00 and 03:00, the night the clocks go back can count as the wrong day. The default (04:00) is fine. Fix only if someone sets such a time.
+15. CalDAV sync with Tasks.org for a personal Daybreak on the NAS (not the work instance): proposed in [caldav-plan.md](caldav-plan.md), with its own open questions. Not in V1 scope until section 2 takes it in.

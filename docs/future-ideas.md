@@ -61,3 +61,7 @@ The browser's own menu is replaced only on task rows, so text fields keep copy a
 ## Select several tasks
 
 Shift+↑↓ and Shift+click extend the selection over several rows, and Ctrl+click adds or removes one. The usual commands then act on all of them: T, D, B, Space, X, Del, Mod+↑↓ and Tab move or change the whole set, as one undo step. Shift+arrows are kept free for this (see [keyboard.md](keyboard.md)), which is why the skip-nesting move is on Alt+↑↓.
+
+## Sync a personal Daybreak with Tasks.org (CalDAV)
+
+A second, personal Daybreak on the NAS that Tasks.org on the phone syncs with over CalDAV, the way it syncs with Vikunja. The work instance never syncs; its hard constraint stays. Daybreak would be the CalDAV server: Inbox and each top-level project show up as Tasks.org lists, subtasks nest, and properties Daybreak doesn't use (alarms, priority, repeats) are kept as the phone sent them. It needs a NAS version of Daybreak first. The full plan, with what Vikunja's and Tasks.org's code showed, is in [caldav-plan.md](caldav-plan.md).
