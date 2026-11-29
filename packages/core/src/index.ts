@@ -27,7 +27,14 @@ export { restore, softDelete } from './tasks/delete'
 export { lastWorkedBefore, marksOn, setMark } from './tasks/marks'
 export { indent, moveDown, moveTask, moveUp, outdent } from './tasks/move'
 export { positionFor } from './tasks/positions'
-export { getTask, liveChildren, liveDescendants, pathOf } from './tasks/rows'
+export {
+  getTask,
+  isProjectInbox,
+  liveChildren,
+  liveDescendants,
+  liveKidsOf,
+  pathOf,
+} from './tasks/rows'
 export { dayCounts, dayView, schedule, scheduleToday } from './tasks/schedule'
 export { setStatus } from './tasks/status'
 export { isRecentlyHidden, treeView } from './tasks/tree'

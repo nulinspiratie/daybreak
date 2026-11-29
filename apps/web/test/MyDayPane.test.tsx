@@ -71,7 +71,7 @@ function Harness() {
 const ui = () => useUi.getState()
 const writes = () => fake().calls.filter((c) => c[0] !== 'GET')
 const MOD = IS_MAC ? { altKey: true } : { ctrlKey: true }
-const addField = () => screen.getByRole('textbox', { name: 'Add to My Day' }) as HTMLInputElement
+const addField = () => screen.getByRole('combobox', { name: 'Add to My Day' }) as HTMLInputElement
 
 async function press(key: string, init: KeyboardEventInit = {}) {
   await act(async () => {
@@ -410,7 +410,7 @@ describe('add field', () => {
     fireEvent.focus(window)
     await flush()
     expect(document.activeElement).not.toBe(
-      screen.queryByRole('textbox', { name: 'Add to My Day' }),
+      screen.queryByRole('combobox', { name: 'Add to My Day' }),
     )
     expect(ui()).toMatchObject(interaction)
   })
@@ -512,6 +512,64 @@ describe('add field', () => {
     )
     await press('s')
     expect(writes().at(-1)).toEqual(['POST', '/api/tasks/new1/mark', { mark: 'doing' }])
+  })
+
+  it('@ lists projects; Enter picks one, strips the @ text, and files the task in its inbox', async () => {
+    projects = [node('fr3', [], { title: 'Fridge 3' }), node('twpa', [], { title: 'TWPA' })]
+    await start([item('a')], 'a')
+    const input = addField()
+    input.focus()
+    // Wait for the tree, which lists the projects.
+    await flush()
+    const type = (value: string) =>
+      fireEvent.change(input, { target: { value, selectionStart: value.length } })
+    type('Message X @fr')
+    const list = await screen.findByRole('listbox', { name: 'Projects' })
+    expect(
+      within(list)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Fridge 3'])
+    await act(async () => {
+      fireEvent.keyDown(input, { key: 'Enter' })
+    })
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(input.value).toBe('Message X ')
+    expect(screen.getByText('Fridge 3')).toBeTruthy()
+    await act(async () => {
+      fireEvent.keyDown(input, { key: 'Enter' })
+    })
+    await flush()
+    expect(writes()).toEqual([
+      [
+        'POST',
+        '/api/tasks',
+        { title: 'Message X', section: 'inbox', parentId: 'fr3', scheduledOn: TODAY },
+      ],
+    ])
+    // The chip goes with the add: the next task goes to Inbox again.
+    expect(screen.queryByText('Fridge 3')).toBeNull()
+  })
+
+  it('Esc closes the @ list and keeps the text; Backspace at the start drops a picked project', async () => {
+    projects = [node('fr3', [], { title: 'Fridge 3' })]
+    await start([item('a')], 'a')
+    const input = addField()
+    input.focus()
+    await flush()
+    fireEvent.change(input, { target: { value: '@f', selectionStart: 2 } })
+    await screen.findByRole('listbox', { name: 'Projects' })
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(input.value).toBe('@f')
+    expect(document.activeElement).toBe(input)
+    fireEvent.change(input, { target: { value: 'x @f', selectionStart: 4 } })
+    await screen.findByRole('listbox', { name: 'Projects' })
+    fireEvent.keyDown(input, { key: 'Tab' })
+    expect(input.value).toBe('x ')
+    input.setSelectionRange(0, 0)
+    fireEvent.keyDown(input, { key: 'Backspace' })
+    expect(screen.queryByText('Fridge 3')).toBeNull()
   })
 
   it.each([

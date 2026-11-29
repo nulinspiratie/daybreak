@@ -9,6 +9,7 @@ const MARKER = { open: '[ ]', done: '[x]', cancelled: '[-]' } as const
 /**
  * A task and its live subtree as Markdown: the task is the `# ` heading, children
  * are nested `- [ ]` items (2 spaces per level) with their notes indented under them.
+ * A project's inbox comes first, as its own flat list under "Inbox:".
  */
 export function exportProject(ctx: Ctx, id: string): string {
   const root = getTask(ctx, id)
@@ -18,17 +19,26 @@ export function exportProject(ctx: Ctx, id: string): string {
   if (root.notes.trim() !== '') lines.push('', root.notes.trimEnd())
   lines.push('')
 
-  const walk = (parentId: string, level: number) => {
+  const item = (t: Task, level: number) => {
     const pad = '  '.repeat(level)
-    for (const t of liveChildren(ctx, parentId, root.section)) {
-      lines.push(`${pad}- ${MARKER[t.status]} ${t.title} (#${t.id})${suffix(t)}`)
-      if (t.notes.trim() !== '') {
-        for (const line of t.notes.trimEnd().split('\n')) {
-          lines.push(line === '' ? '' : `${pad}  ${line}`)
-        }
+    lines.push(`${pad}- ${MARKER[t.status]} ${t.title} (#${t.id})${suffix(t)}`)
+    if (t.notes.trim() !== '') {
+      for (const line of t.notes.trimEnd().split('\n')) {
+        lines.push(line === '' ? '' : `${pad}  ${line}`)
       }
+    }
+  }
+  const walk = (parentId: string, level: number) => {
+    for (const t of liveChildren(ctx, parentId, root.section)) {
+      item(t, level)
       walk(t.id, level + 1)
     }
+  }
+  const inbox = root.section === 'projects' ? liveChildren(ctx, root.id, 'inbox') : []
+  if (inbox.length > 0) {
+    lines.push('Inbox:')
+    for (const t of inbox) item(t, 0)
+    lines.push('')
   }
   walk(root.id, 0)
   return `${lines.join('\n')}\n`

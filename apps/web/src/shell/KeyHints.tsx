@@ -20,6 +20,7 @@ const DAY: readonly Hint[] = [
   ['Del', 'Off today'],
 ]
 const MORE_TREE: readonly Hint[] = [
+  ['P', 'New in project inbox'],
   [`${MOD}+↑↓`, 'Move'],
   [`${MOD}+←→`, 'Fold'],
   ['B', 'Backlog'],
@@ -55,6 +56,7 @@ const EDIT_DAY: readonly Hint[] = [
 
 const ADD: readonly Hint[] = [
   ['Enter', 'Add to My Day'],
+  ['@', 'File in a project'],
   ['Esc', 'Back'],
 ]
 

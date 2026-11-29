@@ -57,12 +57,18 @@ describe('createTask', () => {
     expect(codeOf(() => updateTask(ctx, t.id, { title: '  ' }))).toBe('invalid')
   })
 
-  it('inbox is flat', async () => {
+  it('inbox is flat; a parent with section inbox is a top-level project inbox', async () => {
     const ctx = await makeCtx()
     const p = createTask(ctx, { title: 'p', section: 'projects' })
-    expect(codeOf(() => createTask(ctx, { title: 'x', section: 'inbox', parentId: p.id }))).toBe(
+    const c = createTask(ctx, { title: 'c', section: 'projects', parentId: p.id })
+    const i = createTask(ctx, { title: 'i', section: 'inbox' })
+    expect(codeOf(() => createTask(ctx, { title: 'x', section: 'inbox', parentId: i.id }))).toBe(
       'invalid',
     )
+    expect(codeOf(() => createTask(ctx, { title: 'x', section: 'inbox', parentId: c.id }))).toBe(
+      'invalid',
+    )
+    expect(createTask(ctx, { title: 'x', section: 'inbox', parentId: p.id }).parentId).toBe(p.id)
   })
 
   it('parentId must be a live task in projects', async () => {

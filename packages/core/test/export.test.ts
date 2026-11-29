@@ -15,7 +15,8 @@ describe('exportProject', () => {
     const md = d.exportProject(fridge.id)
     const lines = md.split('\n')
     expect(lines[0]).toBe(`# Fridge 3 readout upgrade (#${fridge.id})`)
-    const m2 = fridge.children[1]!
+    const [jonas, vna] = fridge.children.filter((c) => c.section === 'inbox')
+    const m2 = fridge.children.filter((c) => c.section === 'projects')[1]!
     const coax = m2.children[0]!
     const twpa = m2.children[1]!
     const pump = twpa.children[0]!
@@ -26,6 +27,17 @@ describe('exportProject', () => {
       `    - [ ] Verify pump tone frequency with the VNA (#${pump.id}) · Today`,
     )
     expect(lines).toContain(`  - [ ] Plan cooldown window with Anja (#${plan.id}) · Wed`)
+    // The project's inbox comes first, as its own list.
+    const inboxAt = lines.indexOf('Inbox:')
+    expect(lines.slice(inboxAt, inboxAt + 4)).toEqual([
+      'Inbox:',
+      `- [ ] Message Jonas about Thursday’s readout meeting (#${jonas!.id}) · Today`,
+      `- [ ] Return the borrowed VNA calibration kit (#${vna!.id})`,
+      '',
+    ])
+    expect(inboxAt).toBeLessThan(
+      lines.indexOf(`- [ ] Milestone 2 — Install and cooldown (#${m2.id})`),
+    )
     // project notes follow the heading; item notes sit 2 spaces past the item's "- "
     expect(lines[1]).toBe('')
     expect(lines[2]).toMatch(/^\*\*Scope:\*\*|^Scope:/)

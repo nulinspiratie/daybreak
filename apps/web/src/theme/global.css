@@ -259,6 +259,63 @@ kbd {
   color: var(--text3);
 }
 
+/* A project's inbox: a flat list at the top of the project, lighter than the tree below it. */
+.tree__pinbox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding-right: 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text3);
+}
+
+.row--pinbox .row__title {
+  color: var(--text2);
+}
+
+/* Open tasks scheduled more than 7 days ahead: dimmed in place, clear again when pointed at or selected. */
+.row--distant .row__title,
+.row--distant .cb,
+.row--distant .day {
+  opacity: 0.5;
+}
+
+.row--distant:hover .row__title,
+.row--distant:hover .cb,
+.row--distant:hover .day,
+.row--distant.row--selected .row__title,
+.row--distant.row--selected .cb,
+.row--distant.row--selected .day,
+.row--distant.row--linked .row__title,
+.row--distant.row--linked .cb,
+.row--distant.row--linked .day,
+.row--distant.row--editing .row__title {
+  opacity: 1;
+}
+
+/*
+ * Linked selection: the task selected in My Day, in the tree. Both rows get the same accent bar
+ * on their left edge; the tree row also gets the hover fill (blue fill is reserved for Doing).
+ */
+.row--linked {
+  background: var(--hover);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.row--linked.row--doing {
+  background: var(--doing);
+}
+
+.pane[data-active="true"] .dayrow.row--selected {
+  box-shadow:
+    inset 3px 0 0 var(--accent),
+    inset 0 0 0 1px var(--accent);
+}
+
 .row {
   display: flex;
   align-items: center;
@@ -909,6 +966,83 @@ kbd {
   border: 1px dashed var(--line2);
   border-radius: 6px;
   color: var(--text3);
+}
+
+/* `@` in the add field: a chip for the picked project and a list of projects above the field. */
+.dayadd {
+  position: relative;
+}
+
+.dayadd__chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 20px;
+  max-width: 40%;
+  padding: 0 2px 0 8px;
+  border-radius: 10px;
+  background: var(--chip);
+  color: var(--text2);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dayadd__chip-x {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text3);
+  font: inherit;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.dayadd__chip-x:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.dayadd__menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 20;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--pane);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+}
+
+.dayadd__option {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 5px;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dayadd__option--hi {
+  background: var(--accentSoft);
+}
+
+.dayadd__menu-hint {
+  padding: 4px 10px 2px;
+  color: var(--text3);
+  font-size: 11px;
 }
 
 .dayadd:focus-within {

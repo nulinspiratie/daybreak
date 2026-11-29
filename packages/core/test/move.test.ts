@@ -48,13 +48,16 @@ describe('moveTask', () => {
     expect(outline(ctx)).toBe(before)
   })
 
-  it('into inbox requires no children and parentId null', async () => {
+  it('into inbox requires no children and a top-level project (or no) parent', async () => {
     const { ctx, ids } = await setup()
     expect(codeOf(() => moveTask(ctx, ids.A, { parentId: null, section: 'inbox' }))).toBe('invalid')
     expect(codeOf(() => moveTask(ctx, ids.B1, { parentId: ids.i1, section: 'inbox' }))).toBe(
       'invalid',
     )
-    expect(codeOf(() => moveTask(ctx, ids.B1, { parentId: ids.A, section: 'inbox' }))).toBe(
+    expect(codeOf(() => moveTask(ctx, ids.B, { parentId: ids.A, section: 'inbox' }))).toBe(
+      'invalid',
+    )
+    expect(codeOf(() => moveTask(ctx, ids.i1, { parentId: ids.A1, section: 'inbox' }))).toBe(
       'invalid',
     )
     moveTask(ctx, ids.B1, { parentId: null, section: 'inbox', beforeId: ids.i1 })

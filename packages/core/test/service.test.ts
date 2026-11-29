@@ -128,14 +128,17 @@ describe('seed', () => {
       'Forward fridge maintenance log to facilities',
       'Call facilities about the helium delivery',
       'Send cooldown slides to Priya',
+      'Check for a new Python course in February',
     ])
     const fridge = t.projects[0]!
-    expect(fridge.children.map((c) => c.title)).toEqual([
-      'Milestone 1 — Design and procurement',
-      'Milestone 2 — Install and cooldown',
-      'Milestone 3 — Characterise noise temperature',
+    expect(fridge.children.map((c) => [c.title, c.section])).toEqual([
+      ['Message Jonas about Thursday’s readout meeting', 'inbox'],
+      ['Return the borrowed VNA calibration kit', 'inbox'],
+      ['Milestone 1 — Design and procurement', 'projects'],
+      ['Milestone 2 — Install and cooldown', 'projects'],
+      ['Milestone 3 — Characterise noise temperature', 'projects'],
     ])
-    const m2 = fridge.children[1]!
+    const m2 = fridge.children[3]!
     expect(m2.children.map((c) => c.title)).toEqual([
       'Order replacement coax lines',
       'Install TWPA on the mixing chamber plate',
@@ -150,7 +153,7 @@ describe('seed', () => {
     expect(t.inbox[5]!.status).toBe('cancelled')
   })
 
-  it('seed schedules two overdue, four today with one doing, and a few later this week', async () => {
+  it('seed schedules two overdue, five today with one doing, and a few later this week', async () => {
     const { d } = await make()
     seed(d)
     const day = d.today()
@@ -166,7 +169,9 @@ describe('seed', () => {
     const scheduled = all.filter((n) => n.scheduledOn !== null)
     expect(scheduled.filter((n) => n.scheduledOn! < day)).toHaveLength(2)
     const today = d.day(day)
-    expect(today.items).toHaveLength(4)
+    expect(today.items).toHaveLength(5)
+    // One of them was filed in a project's inbox: its path is the project.
+    expect(today.items.map((i) => i.path)).toContainEqual(['Fridge 3 readout upgrade'])
     expect(today.items.filter((i) => i.mark === 'doing')).toHaveLength(1)
     const weekAhead = scheduled.filter(
       (n) => n.scheduledOn! > day && n.scheduledOn! <= '2026-11-16',

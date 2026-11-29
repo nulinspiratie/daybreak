@@ -105,7 +105,12 @@ export function insertNode(view: TreeView, node: TreeNode, at: Draft): TreeView 
   const place = (list: TreeNode[]): TreeNode[] => {
     const anchor = at.afterId ?? at.beforeId
     const i = anchor === undefined ? -1 : list.findIndex((n) => n.id === anchor)
-    const k = i < 0 ? list.length : at.afterId !== undefined ? i + 1 : i
+    // Without an anchor: last of its kind. A project's inbox comes before its subtasks.
+    const end =
+      at.parentId !== null && at.section === 'inbox'
+        ? list.filter((n) => n.section === 'inbox').length
+        : list.length
+    const k = i < 0 ? end : at.afterId !== undefined ? i + 1 : i
     return [...list.slice(0, k), node, ...list.slice(k)]
   }
   if (at.parentId === null) return { ...view, [at.section]: place(view[at.section]) }
@@ -158,8 +163,13 @@ function detach(view: TreeView, id: string): { view: TreeView; node: TreeNode } 
   return found && { view: { ...view, inbox, projects }, node: found }
 }
 
+/** `n` and the subtasks that shared its section moved to `section` (a project's inbox stays put). */
 function inSection(n: TreeNode, section: TreeNode['section']): TreeNode {
-  return { ...n, section, children: n.children.map((c) => inSection(c, section)) }
+  if (n.section === section) return n
+  const from = n.section
+  const move = (c: TreeNode): TreeNode =>
+    c.section === from ? { ...c, section, children: c.children.map(move) } : c
+  return move(n)
 }
 
 /** `view` with task `id` and its subtree moved to `at` (ids already real). */

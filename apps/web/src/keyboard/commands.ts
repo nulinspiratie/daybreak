@@ -689,6 +689,17 @@ function createDraft(
   return { id, done }
 }
 
+/** The top-level project the tree row `id` is in (itself, if it is one); none for Inbox. */
+function topProject(env: CommandEnv, id: string | null): FlatRow | undefined {
+  const rows = env.rows
+  let row = id === null ? undefined : rows.find((r) => r.id === id)
+  while (row?.parentId) {
+    const parentId: string = row.parentId
+    row = rows.find((r) => r.id === parentId)
+  }
+  return row?.section === 'projects' ? row : undefined
+}
+
 /** The row just above `rows[i]` at its depth and under the same parent, if any. */
 function previousSibling(rows: FlatRow[], i: number): FlatRow | undefined {
   const { depth, section } = rows[i]!
@@ -742,7 +753,11 @@ async function editDraft(cmd: Command, env: CommandEnv, d: Draft, text: string):
     case 'outdent': {
       const parent = d.parentId === null ? undefined : rows.find((r) => r.id === d.parentId)
       if (!parent) return
-      openDraft(env, { section: d.section, parentId: parent.parentId, afterId: parent.id }, text)
+      openDraft(
+        env,
+        { section: parent.section, parentId: parent.parentId, afterId: parent.id },
+        text,
+      )
       return
     }
     default:
@@ -877,6 +892,17 @@ export async function runCommand(cmd: Command, env: CommandEnv): Promise<void> {
       if (ui.detailId !== null) ui.set({ detailId: null })
       ui.set({ pane: 'tree' })
       return openDraft(env, { section: 'inbox', parentId: null })
+    case 'new.projectInbox': {
+      // P: a new task at the end of the inbox of the selected task's top-level project.
+      if (ui.pane !== 'tree') return
+      const project = topProject(env, ui.treeSel)
+      if (!project) return
+      openDraft(env, { section: 'inbox', parentId: project.id })
+      if (!project.node.collapsed) return
+      env.cache.update(project.id, { collapsed: false })
+      await mutate(() => api.send('PATCH', taskPath(project.id), { collapsed: false }))
+      return
+    }
     case 'new.below': {
       // After the selected task's subtree at its level; with no selection, at the end of Inbox.
       const row = target(env)?.row
@@ -922,6 +948,10 @@ export async function runCommand(cmd: Command, env: CommandEnv): Promise<void> {
     case 'fold.collapse':
     case 'fold.expand': {
       const collapsed = cmd === 'fold.collapse'
+      // Shown open only for linked selection: folding it just stops showing it so.
+      if (collapsed && ui.revealed.has(t.id)) {
+        return ui.set({ revealed: new Set([...ui.revealed].filter((x) => x !== t.id)) })
+      }
       if (!row?.hasChildren || row.node.collapsed === collapsed) return
       await mutate(() => api.send('PATCH', taskPath(t.id), { collapsed }))
       return

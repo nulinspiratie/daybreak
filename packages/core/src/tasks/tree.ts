@@ -23,7 +23,10 @@ export interface SubtreeStat {
   openBelow: boolean
 }
 
-/** Every live task grouped by parent id (null = top level), ordered by position, id. */
+/**
+ * Every live task grouped by parent id (null = top level), ordered by position, id; a
+ * project's inbox tasks come before its subtasks.
+ */
 export function liveKids(ctx: Ctx): Map<string | null, Task[]> {
   const tasks = ctx.db
     .all<TaskRow>(
@@ -35,6 +38,13 @@ export function liveKids(ctx: Ctx): Map<string | null, Task[]> {
     const list = kids.get(t.parentId)
     if (list) list.push(t)
     else kids.set(t.parentId, [t])
+  }
+  // Under a project, its inbox comes first, then its subtasks (each in position order).
+  for (const [parentId, list] of kids) {
+    if (parentId === null) continue
+    const inbox = list.filter((t) => t.section === 'inbox')
+    if (inbox.length > 0)
+      kids.set(parentId, [...inbox, ...list.filter((t) => t.section !== 'inbox')])
   }
   return kids
 }
