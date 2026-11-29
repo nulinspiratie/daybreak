@@ -38,6 +38,7 @@ The one thing that decides whether it sticks: a morning review that takes about 
 - Quick add from anywhere in Windows and a small My Day pop-up from the tray or taskbar. These come after the core, not before.
 - A CLI so AI agents can read and update tasks (after the UI works).
 - A settings file (`~/.daybreak.toml`) and daily backups of the database to a folder it names, such as the work OneDrive. *(Added 2026-11-09.)*
+- *(Added 2026-11-29, after first use.)* A **project inbox** on each top-level project: a flat list of small to-dos that belong to the project but not to its breakdown. **`@project`** in My Day's add field files a new task there. **Distant tasks** (scheduled more than 7 days ahead) are dimmed in the tree. **Linked selection**: selecting a task in My Day reveals and marks it in the tree.
 
 ### Not in V1
 
@@ -50,6 +51,9 @@ There is one kind of object, a **task**. A project, a milestone and a subtask ar
 | Concept | Meaning |
 | --- | --- |
 | Tree | Two fixed top-level sections: **Inbox** (flat list of one-offs, called "Loose" in early drafts) and **Projects** (nested as deep as needed). Manual order everywhere. |
+| Inbox | The single place for to-dos without a project. It may hold items; it is not a triage queue that must be emptied, and there is no "General" project. Most tasks get filed at capture with `@`, so what lands in Inbox is genuinely general. A low-importance item is handled by giving it a day (it then dims, see "Distant" below), not by moving it. |
+| Project inbox | A flat list at the top of a top-level project, styled lighter than the tree below it, for small to-dos that belong to the project but not to its breakdown ("message X about the meeting"). Hidden while empty. A project inbox task is a normal task: it can be scheduled, marked and moved like any other. Only top-level projects have one; a milestone that seems to need its own should probably become a project. *(Added 2026-11-29; called "Loose" while being discussed.)* |
+| Distant | An open task scheduled more than 7 days ahead. Shown dimmed in place in the tree (the day column already shows its date), so far-off items don't compete with current work. One fixed view rule, no setting or filter. |
 | Scheduled day | "I plan to work on this on that day." The only date a task has. Optional. |
 | My Day | The open tasks whose scheduled day is today, in their own day order (independent of tree order). A flat list; each item shows its tree path, e.g. `Fridge 3 › Milestone 2 › Install TWPA`. |
 | Overdue | Scheduled day is in the past and the task is still open. Only happens if the review was skipped. |
@@ -73,7 +77,7 @@ Exactly one at a time:
 
 ### Rules that tie things together
 
-- Anything typed into My Day becomes a real task in Inbox, scheduled today.
+- Anything typed into My Day becomes a real task in Inbox, scheduled today. With `@project` it goes into that project's inbox instead (design.md, "My Day").
 - Ticking a task in My Day completes the same task in the tree. There's only ever one object.
 - Dragging a task from the tree into My Day schedules it for today at the drop position. It stays in the tree and gains a "Today" label in the day column.
 - Taking a task out of My Day (Del or B there, or dragging it onto the tree) only clears its day; the task stays in the tree. Shift+Del deletes it. *(Builder's call, 2026-11-09, after first use.)*
@@ -82,8 +86,8 @@ Exactly one at a time:
 - Only one task is Doing at a time. Starting one turns the previous Doing task into Worked on.
 - Scheduling a parent for today puts only the parent in My Day, not its children (it shows its `done/total`). May be revisited after real use.
 - S (Doing) or W (Worked on) on a task not scheduled today also schedules it today, appended to My Day: you're working on it today, so it belongs there, and if it's still open tomorrow it comes back in the review as "Continue today?". *(Builder's call.)*
-- Inbox is flat: Tab does nothing on an Inbox task. To give it subtasks, move it into Projects first. *(Builder's call.)*
-- Moving with the keyboard (Mod+↑↓) is Logseq-style: one slot at a time at the same depth, crossing into neighbouring branches and between Inbox and Projects. Exact rules in design.md, "Moving with Mod+↑↓". Core implements this as `moveUp` / `moveDown` operations with unit tests for every boundary case.
+- Inbox is flat: Tab does nothing on an Inbox task. To give it subtasks, move it into Projects first. *(Builder's call.)* A project inbox is flat in the same way. Shift+Tab on a project inbox task makes it a top-level project, right after its own (it becomes the sibling of its parent, as everywhere). *(Builder's call, 2026-11-29.)*
+- Moving with the keyboard (Mod+↑↓) is Logseq-style: one slot at a time at the same depth, crossing into neighbouring branches, between Inbox and Projects, and between a project's inbox and its subtasks. Exact rules in design.md, "Moving with Mod+↑↓". Core implements this as `moveUp` / `moveDown` operations with unit tests for every boundary case.
 - Deleting a task deletes its whole subtree. It disappears from every view, the API and the CLI, and from logs written afterwards. A toast offers Undo (Z) for about 8 seconds, which brings the subtree back exactly where it was.
 
 ## 4. The morning review
@@ -176,6 +180,7 @@ Notes on the model:
 - "Doing" is the `doing` day mark. Only one task can be doing at a time: setting it demotes the previous one to `worked` for today. Keep the rule in one place so it's a one-line change if that ever needs to relax.
 - Delete is soft: it sets `deleted_at` on the task and its whole subtree, all with the same timestamp, and records one `deleted` event listing the ids. Restore clears `deleted_at` for exactly those ids. Rows are never physically removed in V1 because `events` and `day_marks` reference them. Every query excludes `deleted_at IS NOT NULL` rows; core exposes this as the default so it can't be forgotten.
 - Hiding done tasks in the tree is a view rule (`closed_at` older than ~24 h and not "show completed"), not stored state.
+- A project inbox needs no new column *(2026-11-29)*: its tasks are `section = 'inbox'` with `parent_id` set to the project (Inbox's own tasks have `parent_id` NULL). Among a project's children, the tree lists its inbox first, then its subtasks; each keeps its own fractional order. Core enforces that the parent is a top-level project when a task is created in or moved into a project inbox, and that a task with subtasks can't go in. If a project with an inbox is itself nested (Tab), its inbox comes along and stays usable, but nothing new can be filed there. Deleting, closing or exporting a project includes its inbox.
 - Undo for the review replays the `data` of the last review event.
 
 ## 6. Daily Markdown log
@@ -312,6 +317,7 @@ Settled on 2026-11-08:
 8. Keyboard model: plain arrows only navigate (↑↓ visible rows, ← parent, → first child); one modifier (Mod = Ctrl on Windows, Option on macOS) for collapse/expand and move; Tab for depth; M switches panes. Avoids browser-reserved keys such as Alt+← (Back) and Ctrl+N.
 9. A parent with open subtasks closes only on a second Space / X, and then closes them too.
 13. Settled 2026-11-09: Alt+↑↓ skips over nested rows (previous sibling, else parent; next sibling, else the row after the parent's subtree). Redo is Ctrl+Shift+Z or Ctrl+Y. Shift+arrows stay free for multi-select later. Details in [keyboard.md](keyboard.md).
+19. Settled 2026-11-29 (after first use): each top-level project gets a flat, lighter **project inbox** at its top, hidden while empty (named at Serwan's suggestion; "Loose" in early notes). `@project` in My Day's add field files there; Inbox stays the one place for to-dos without a project and is not a triage queue. Open tasks more than 7 days out are dimmed in the tree. Selecting a My Day row reveals it in the tree (opening collapsed ancestors only for as long as it stays selected), scrolls to it and marks both rows. All four were built in one batch.
 
 Still open:
 
@@ -319,3 +325,7 @@ Still open:
 11. Daily logs are written only for days that have events (section 6). A day the app was never opened, such as a sick day, gets no log, even if tasks were scheduled for it and the next morning's review moved or cancelled them. Those decisions do record which day the task was planned for, so such days could get a log listing just the missed work. Decide after real use.
 12. Reopening one subtask with Space leaves its done parent done, so an open task can sit under a closed project. Decide whether reopening a child should reopen its parent too.
 14. With `dayStartsAt` set between 02:00 and 03:00, the night the clocks go back can count as the wrong day. The default (04:00) is fine. Fix only if someone sets such a time.
+15. `@` only matches top-level projects by title. Matching full paths ("fr m2" → Fridge 3 › Milestone 2, filing the task as a child there) is the planned follow-up; it needs no new data. If long project names clutter My Day's paths, give projects a short label or colour to show instead.
+16. If dimmed distant tasks still crowd the tree after real use, add a collapsible "Later" group. Not before.
+17. Linked selection uses a highlight and a matching accent bar on both rows. A curved connector line from the My Day row to the tree row is an option to try later; it needs a rule for when the tree row is scrolled out of view.
+18. Linked selection doesn't move the tree's own selection: Ctrl+Space still returns to the tree's last selection. Whether switching panes should land on the linked task is open. *(Builder's call for now.)*

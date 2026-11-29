@@ -58,6 +58,17 @@ All text meets 4.5:1 contrast, including the palest day labels. Keep it that way
 - Row anatomy, left to right: day column, drag handle (visible on hover), indent, chevron (if it has children), 16 px square checkbox (4 px radius), title, then on hover the quick actions with their keys (S, T, D), plus small icons if it has notes or a link. Collapsed parents show `done/total`.
 - Top-level projects are semibold.
 
+### Project inbox
+
+*(Added 2026-11-29.)* A top-level project's inbox sits right under the project row, above its subtasks, at the subtasks' depth:
+- A label row, 22 px: "INBOX", its open count and a small "+" (10.5 px, semibold, uppercase, `text3`, aligned with the rows' chevrons). The "+" adds a task at the end of that inbox, like P. The label and the list are hidden while the inbox has no visible rows.
+- Its rows are ordinary 26 px task rows with the title in `text2`: lighter than the tree below. No children, no chevron.
+- **P** (tree pane) opens a new task at the end of the inbox of the selected task's top-level project, opening the project if it's collapsed. P does nothing in Inbox or with nothing selected. Shift doesn't change a letter, so Shift+I couldn't be used. *(Builder's call: P for project.)*
+- Enter on a project inbox row (then Enter again) adds the next one below it, as everywhere; Tab does nothing (flat).
+- Dragging: dropped over a project inbox row, a task lands in that inbox at that slot ("Level 2 · becomes a sibling of '…'", or "goes to the top of the inbox of '…'"). A task with subtasks can't go in ("Can't drop here · Inbox only takes tasks without subtasks"). For drops anywhere else, the inbox rows are skipped: a project counts as the row right above its first subtask.
+- My Day shows a project inbox task's path as the project ("Fridge 3 readout upgrade").
+- The project's `done/total` counts its inbox too. The Markdown export lists the inbox first, as its own flat list under "Inbox:".
+
 ### Day column
 
 A fixed column (about 40–52 px, right-aligned, tabular numbers, 11 px) left of the tree. It shows the scheduled day:
@@ -75,6 +86,7 @@ A fixed column (about 40–52 px, right-aligned, tabular numbers, 11 px) left of
 - **Rows are 44–46 px**: drag handle on hover, 18 px round checkbox, then two lines: the grey path (10.5–12 px, text3) above the title (13.5 px).
 - A Doing row gets the `doing` fill and a semibold title. A "Start" (S) action appears on hover for open items.
 - Inline add at the bottom: in navigate mode, N goes straight here from either pane, including when details are open. Enter saves the task in Inbox, scheduled today, and selects it in My Day so S can start it or Mod+↑↓ can reorder it. Esc leaves the field without adding a task.
+- **`@` files the task in a project** *(added 2026-11-29)*. Typing `@` at the start of the field or after a space opens a list above the field: the open top-level projects matching what follows the `@` (title prefix first, then a word's prefix, then letters in order, so "fr", "readout" and "f3" all find "Fridge 3 readout upgrade"; ties in tree order; at most 6). ↑↓ move, Enter or Tab (or a click) picks, Esc closes the list and keeps the text as typed. Picking removes the `@…` text and shows the project as a grey chip at the start of the field (× or Backspace at the start removes it); the placeholder says "Goes to the inbox of …, scheduled today". Enter then adds the task to the end of that project's inbox, scheduled today. The chip clears after each add. `@` inside a word (an e-mail address) or followed by a space is plain text. `#` stays free for tags. The list says "Enter files it in the project's inbox · Esc keeps the @".
 - Returning to the app window focuses the inline add field after checking the current day. It does not interrupt title editing, another text field, task details, a picker, dragging, a pending parent-close confirmation, or the morning review. An unfinished capture keeps its text and caret. Clicking a task or using the keyboard while the status check is pending takes precedence; leaving the window cancels the pending focus. Launching the app does not itself move focus to capture.
 - Del (or B) takes the selected task off today and shows "Removed '…' from My Day · Undo (Z)". The task stays in the tree. Shift+Del deletes the task itself.
 - Dragging a My Day row onto the tree also takes it off today. While it's over the tree, the tree gets a grey frame, the card's title is struck through with "Remove from My Day" in red under it, and the bar under the tree says "Remove from My Day · the task stays in the tree · Esc cancels".
@@ -95,6 +107,18 @@ From top: path, "Back to My Day · Esc", a 20 px checkbox with the title, then:
 - **Subtasks · N of M done:** child rows with checkbox and day chip.
 - Key hints along the bottom.
 
+### Distant tasks
+
+*(Added 2026-11-29.)* An open task scheduled more than 7 days after today (from day 8 on) is dimmed in place: its title, checkbox and day label at 50% opacity. Pointing at it, selecting it, editing it or linking it from My Day shows it at full strength. Closed, unscheduled and overdue tasks are never dimmed. No setting and no filter.
+
+### Linked selection
+
+*(Added 2026-11-29.)* While My Day has the keyboard, the task selected there is shown in the tree too:
+- Its collapsed ancestors open, but only as a view: nothing is saved, and they fold back up when the selection moves to another My Day row. Switching to the tree keeps them open until My Day's selection next moves. Folding one of them (chevron or Mod+←) just closes it again; a refetch doesn't reopen it.
+- The tree scrolls the row into view (nearest edge) and marks it with the hover fill and a 3 px accent bar on its left edge. The selected My Day row gets the same accent bar next to its usual ring, so the pair reads as one task. (The blue fill stays reserved for Doing.)
+- The tree's own selection doesn't move; Ctrl+Space returns to it as before. *(Builder's call, open question in spec.md §10.)*
+- A task not in the tree (a finished one cleared from it) has nothing to link to.
+
 ## Row states
 
 Shown on the canvas at 150%; real size is 26 px tall, 22 px per level, 13 px font.
@@ -112,6 +136,9 @@ Shown on the canvas at 150%; real size is 26 px tall, 22 px per level, 13 px fon
 | Cancelled | × in the checkbox, struck through, text3 colour |
 | Done | Filled accent checkbox with tick, struck through, dimmed (opacity ~0.85, `done` colour) |
 | Collapsed parent | Chevron right, `done/total` count |
+| Project inbox | Title in `text2`, under an "INBOX" label at the top of its project |
+| Distant (open, more than 7 days ahead) | Title, checkbox and day label at 50% opacity; full strength on hover, selection or link |
+| Linked from My Day | Hover fill plus a 3 px accent bar on the left edge |
 | Being dragged | Lifted card follows the pointer; children travel with it; a "+N" badge counts them |
 
 ### Drag to indent
@@ -186,6 +213,7 @@ The bar: as good as an outliner like Logseq without touching the mouse. One lett
 | Enter or F2 | Edit title |
 | N | Focus the My Day add field from either pane |
 | I | New task at the end of Inbox, from anywhere (also the "+" on the Inbox heading) |
+| P | New task at the end of the inbox of the selected task's top-level project (tree only; also the "+" on a project's INBOX label) |
 | T | Schedule today (append to the end of My Day) |
 | D | Pick a day |
 | B | Backlog: clear the scheduled day (in My Day: take it off today) |
@@ -201,7 +229,7 @@ The bar: as good as an outliner like Logseq without touching the mouse. One lett
 | Z or Ctrl+Z | Undo the last change; press again to keep going back (see "Undo") |
 | Ctrl+Shift+Z or Ctrl+Y | Redo what Z undid |
 
-Plain letters (T, D, B, S, W, X, N, I, M, O, Z) and Space work the same in the tree and My Day. Ctrl+N and Ctrl+1–9 are deliberately not used: browsers keep them for new window and tab switching, and the MVP runs in a browser tab. Ctrl+N can be added as an alias in the Tauri shell.
+Plain letters (T, D, B, S, W, X, N, I, M, O, Z) and Space work the same in the tree and My Day. P is tree-only. Ctrl+N and Ctrl+1–9 are deliberately not used: browsers keep them for new window and tab switching, and the MVP runs in a browser tab. Ctrl+N can be added as an alias in the Tauri shell.
 
 ### Edit mode
 
@@ -221,6 +249,7 @@ Logseq-style: the task (with its subtree) moves one slot at a time and keeps its
 - Normally it swaps with its previous / next sibling.
 - At the edge of its siblings it carries on into the neighbouring branch at the same depth: moving up from a first child makes it the last child of the parent's previous sibling; moving down from a last child makes it the first child of the parent's next sibling. If there's no such branch, it doesn't move.
 - Between sections: moving the first top-level project up puts it at the end of Inbox, and moving the last Inbox task down makes it the first top-level project. A task with subtasks can't go into Inbox (Inbox is flat), so it stops there.
+- Project inboxes *(2026-11-29)*: down from the end of a project's inbox makes the task the project's first subtask; up from a first subtask puts it at the end of the inbox, if the project shows one. Crossing into a neighbouring project, a flat task enters at that project's visible edge: moving down from a last child lands at the top of the next project's inbox (if it has one), moving up from the top of an inbox lands at the end of the previous project's subtasks (or of its inbox, if it has no subtasks). Up from the top of the first project's inbox goes to the end of Inbox. A task with subtasks skips inboxes. A top-level project with an inbox doesn't move up into Inbox.
 - Depth changes only with Tab / Shift+Tab. Moving far away is a job for cut and paste, later ([future-ideas.md](future-ideas.md)).
 
 ### Closing a parent

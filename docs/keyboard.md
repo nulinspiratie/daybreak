@@ -96,7 +96,9 @@ tasks without subtasks".
 | --- | --- | --- | --- | --- |
 | New task below the selected one, same level | Enter to edit, then Enter for a sibling | n/a | "New below" button | built |
 | New task at the end of Inbox, from anywhere | I | I | "+" on the Inbox heading; the empty-Inbox line | built |
+| New task at the end of the selected task's project inbox | P | n/a | "+" on the project's INBOX label | built 2026-11-29 |
 | New task for today (goes to Inbox) | N | N | The add field; title bar "Add to My Day" | built |
+| File the new task for today in a project's inbox | N, then `@` and a few letters, Enter | same | Click a project in the `@` list | built 2026-11-29 |
 | New sibling while typing | Enter in edit mode | n/a | | built |
 | New child of the selected task | | n/a | | idea (today: create a sibling, then Tab) |
 | Quick add from anywhere in Windows | | | | phase 6; shortcut unassigned |
