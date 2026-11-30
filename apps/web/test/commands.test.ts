@@ -824,6 +824,58 @@ describe('I: new task in Inbox', () => {
   })
 })
 
+describe('P: new task in the project inbox', () => {
+  it("opens a draft at the end of the selected task's top-level project inbox", async () => {
+    select('c3')
+    await run('new.projectInbox')
+    expect(ui().draft).toEqual({ section: 'inbox', parentId: 'p1' })
+    expect(ui().editing?.id).toBe('draft')
+    ui().set({ draft: null, editing: null })
+    select('p3')
+    await run('new.projectInbox')
+    expect(ui().draft).toEqual({ section: 'inbox', parentId: 'p3' })
+  })
+
+  it('opens a collapsed project to show the draft', async () => {
+    select('p2')
+    await run('new.projectInbox')
+    expect(ui().draft).toEqual({ section: 'inbox', parentId: 'p2' })
+    expect(calls).toContainEqual(['PATCH', '/api/tasks/p2', { collapsed: false }])
+  })
+
+  it('does nothing in Inbox, with nothing selected, or from My Day', async () => {
+    select('i1')
+    await run('new.projectInbox')
+    select(null)
+    await run('new.projectInbox')
+    select('d1', 'day')
+    await run('new.projectInbox')
+    expect(ui().draft).toBeNull()
+  })
+})
+
+describe('drafts next to a project inbox', () => {
+  it('Tab on a top-level draft below a project with only an inbox makes it a subtask', async () => {
+    const v = view()
+    v.projects.splice(1, 0, node('pp', [node('l1', [], { section: 'inbox', parentId: 'pp' })]))
+    const d = { section: 'projects' as const, parentId: null, afterId: 'pp' }
+    ui().set({ draft: d, editing: { id: 'draft', initial: '', text: 'x' }, treeSel: 'draft' })
+    await run('indent', { rows: flatten(v, d), ui: ui() })
+    expect(ui().draft).toEqual({ section: 'projects', parentId: 'pp' })
+  })
+})
+
+describe('linked selection folds', () => {
+  it('Mod+← on a task shown open only for linked selection just stops showing it', async () => {
+    select('p2')
+    ui().set({ revealed: new Set(['p2']) })
+    await run('fold.collapse')
+    expect(ui().revealed.has('p2')).toBe(false)
+    expect(calls).toEqual([])
+    ui().set({ revealed: new Set() })
+  })
+})
+
 describe('redo', () => {
   const ok = () => ({ task: node('x'), changedIds: ['x'] })
 

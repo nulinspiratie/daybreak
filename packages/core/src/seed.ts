@@ -10,6 +10,8 @@ interface Seed {
   doing?: boolean
   status?: 'done' | 'cancelled'
   collapsed?: boolean
+  /** A top-level project's inbox: flat to-dos that belong to it but not to its breakdown. */
+  inbox?: Seed[]
   children?: Seed[]
 }
 
@@ -23,6 +25,7 @@ const INBOX: Seed[] = [
   { title: 'Forward fridge maintenance log to facilities', due: 13 },
   { title: 'Call facilities about the helium delivery', due: 0 },
   { title: 'Send cooldown slides to Priya', status: 'done' },
+  { title: 'Check for a new Python course in February', due: 70 },
 ]
 
 const PROJECTS: Seed[] = [
@@ -30,6 +33,10 @@ const PROJECTS: Seed[] = [
     title: 'Fridge 3 readout upgrade',
     link: '\\\\labshare\\fridge3',
     notes: '**Scope:** replace the HEMT-only chain with TWPA + HEMT on all four lines.',
+    inbox: [
+      { title: 'Message Jonas about Thursday’s readout meeting', due: 0 },
+      { title: 'Return the borrowed VNA calibration kit' },
+    ],
     children: [
       {
         title: 'Milestone 1 — Design and procurement',
@@ -131,6 +138,7 @@ export function seed(d: Daybreak): void {
       d.update(t.id, { link: node.link ?? null, notes: node.notes ?? '' })
     }
     if (node.due !== undefined) d.schedule(t.id, addDays(today, node.due))
+    for (const loose of node.inbox ?? []) add(loose, 'inbox', t.id)
     for (const child of node.children ?? []) add(child, section, t.id)
     // Marks, closing and collapsing wait until the whole tree exists.
     if (node.doing) later.push(() => d.setMark(t.id, 'doing'))

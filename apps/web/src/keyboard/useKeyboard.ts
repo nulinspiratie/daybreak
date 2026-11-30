@@ -30,6 +30,7 @@ function findTask(tree: TreeView | undefined, id: string): Task | undefined {
 export function useCommandEnv(): () => CommandEnv | null {
   const showCompleted = useUi((s) => s.showCompleted)
   const draft = useUi((s) => s.draft)
+  const revealed = useUi((s) => s.revealed)
   const { data: tree } = useTree(showCompleted ? 'all' : 'recent')
   const today = useStatus().data?.today ?? ''
   const { data: day } = useDay(today)
@@ -39,7 +40,11 @@ export function useCommandEnv(): () => CommandEnv | null {
   const mutate = useMutate()
   const qc = useQueryClient()
   const cache = useMemo(() => treeCache(qc), [qc])
-  const rows = useMemo(() => (visibleTree ? flatten(visibleTree, draft) : []), [visibleTree, draft])
+  // The same rows the tree shows, linked selection's revealed ones included.
+  const rows = useMemo(
+    () => (visibleTree ? flatten(visibleTree, draft, revealed) : []),
+    [visibleTree, draft, revealed],
+  )
 
   const detailTask = useMemo(
     () =>

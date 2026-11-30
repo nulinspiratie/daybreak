@@ -1,5 +1,5 @@
 import type { Section } from '@daybreak/core'
-import type { FlatRow } from './flatten'
+import { type FlatRow, isProjectInbox } from './flatten'
 
 /** Where a dragged tree task lands, as sent to POST /move, plus what the drop indicator shows. */
 export interface DropProjection {
@@ -26,6 +26,9 @@ export const PROJECTS_HEAD = 'head:projects'
 
 /** The empty-Inbox line, a drop target only while Inbox has no rows: dropped there, a task goes to Inbox. */
 export const INBOX_EMPTY = 'head:inbox'
+
+/** Inbox's own rows, as opposed to a project's inbox. */
+const inInbox = (r: FlatRow) => r.section === 'inbox' && r.parentId === null
 
 /** Inbox is flat. A task's counts include subtasks the recent view hides, so they are checked too. */
 const hasSubtasks = (r: FlatRow) => r.hasChildren || r.node.totalCount > 0
@@ -76,14 +79,19 @@ export function projectDrop(
   const active = kept[from]!
   if (overId === PROJECTS_HEAD) return acrossHeading(kept, active)
   if (overId === INBOX_EMPTY) {
-    if (hasSubtasks(active) || kept.some((r) => r.section === 'inbox')) return null
+    if (hasSubtasks(active) || kept.some(inInbox)) return null
     return { parentId: null, section: 'inbox', depth: 0, label: 'Level 1 · goes to Inbox' }
   }
-  const to = kept.findIndex((r) => r.id === overId)
-  if (to < 0) return null
-  const section = kept[to]!.section
-  const moved = [...kept]
-  moved.splice(from, 1)
+  const over = kept.find((r) => r.id === overId)
+  if (!over) return null
+  if (isProjectInbox(over)) return intoProjectInbox(kept, from, kept.indexOf(over), active)
+  // A project's inbox rows play no part in placing a task elsewhere: without them, a project sits
+  // right above its subtasks.
+  const tree = kept.filter((r) => !isProjectInbox(r) || r.id === activeId)
+  const to = tree.indexOf(over)
+  const section = over.section
+  const moved = [...tree]
+  moved.splice(tree.indexOf(active), 1)
   moved.splice(to, 0, active)
   const inSection = (r: FlatRow | undefined) => (r?.section === section ? r : undefined)
   const prev = inSection(moved[to - 1])
@@ -107,7 +115,7 @@ export function projectDrop(
   } else if (parent) {
     // A collapsed parent hides its children, so the task goes after the last of them.
     const last = parent.node.collapsed
-      ? parent.node.children.filter((c) => c.id !== activeId).at(-1)
+      ? parent.node.children.filter((c) => c.id !== activeId && c.section === 'projects').at(-1)
       : undefined
     if (last) p.afterId = last.id
     else if (next && next.depth === depth) p.beforeId = next.id
@@ -120,10 +128,41 @@ export function projectDrop(
   return p
 }
 
+/** Dropped over a row of a project's inbox: into that inbox, in the row's slot. Flat tasks only. */
+function intoProjectInbox(
+  rows: FlatRow[],
+  from: number,
+  to: number,
+  active: FlatRow,
+): DropProjection | null {
+  if (hasSubtasks(active)) return null
+  const { parentId, depth } = rows[to]!
+  const project = rows.find((r) => r.id === parentId)
+  // Only top-level projects take new inbox tasks; a nested one's carried inbox only reorders.
+  const staying = active.section === 'inbox' && active.parentId === parentId
+  if (project && project.parentId !== null && !staying) return null
+  const moved = [...rows]
+  moved.splice(from, 1)
+  moved.splice(to, 0, active)
+  const mate = (r: FlatRow | undefined) =>
+    r && r.id !== active.id && isProjectInbox(r) && r.parentId === parentId ? r : undefined
+  const prev = mate(moved[to - 1])
+  const next = mate(moved[to + 1])
+  const p: DropProjection = { parentId, section: 'inbox', depth, label: '' }
+  if (prev) {
+    p.afterId = prev.id
+    p.label = `Level ${depth + 1} · becomes a sibling of '${short(prev.node.title)}'`
+  } else {
+    if (next) p.beforeId = next.id
+    p.label = `Level ${depth + 1} · goes to the top of the inbox of '${short(project?.node.title ?? '')}'`
+  }
+  return p
+}
+
 /** Dropped on the Projects heading: just past it, into the other section, at the top level. */
 function acrossHeading(rows: FlatRow[], active: FlatRow): DropProjection | null {
   const base = { parentId: null, depth: 0 }
-  if (active.section === 'inbox') {
+  if (inInbox(active)) {
     const first = rows.find((r) => r.section === 'projects')
     return {
       ...base,
@@ -133,7 +172,7 @@ function acrossHeading(rows: FlatRow[], active: FlatRow): DropProjection | null 
     }
   }
   if (hasSubtasks(active)) return null
-  const last = rows.filter((r) => r.section === 'inbox').at(-1)
+  const last = rows.filter(inInbox).at(-1)
   return last
     ? {
         ...base,

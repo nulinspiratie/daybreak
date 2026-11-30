@@ -75,12 +75,20 @@ export function liveChildren(ctx: Ctx, parentId: string | null, section: Section
   return rows.map(rowToTask)
 }
 
-/** All live descendants of `id`, depth-first in sibling order. */
+/**
+ * Live children of `parentId` as the tree lists them: its project inbox first, then its
+ * subtasks. A project inbox is the parent's children in section 'inbox'.
+ */
+export function liveKidsOf(ctx: Ctx, parentId: string): Task[] {
+  return [...liveChildren(ctx, parentId, 'inbox'), ...liveChildren(ctx, parentId, 'projects')]
+}
+
+/** All live descendants of `id` (project inbox tasks included), depth-first in tree order. */
 export function liveDescendants(ctx: Ctx, id: string): Task[] {
-  const root = getTask(ctx, id)
+  getTask(ctx, id)
   const out: Task[] = []
   const walk = (parentId: string) => {
-    for (const child of liveChildren(ctx, parentId, root.section)) {
+    for (const child of liveKidsOf(ctx, parentId)) {
       out.push(child)
       walk(child.id)
     }
@@ -89,10 +97,18 @@ export function liveDescendants(ctx: Ctx, id: string): Task[] {
   return out
 }
 
-/** Ancestor titles, root first, not including the task itself. Inbox tasks give ['Inbox']. */
+/** A task in a project's inbox: flat like Inbox, but under a project. */
+export function isProjectInbox(task: Pick<Task, 'section' | 'parentId'>): boolean {
+  return task.section === 'inbox' && task.parentId !== null
+}
+
+/**
+ * Ancestor titles, root first, not including the task itself. Inbox tasks give ['Inbox'];
+ * a project inbox task gives its project's path.
+ */
 export function pathOf(ctx: Ctx, id: string): string[] {
   const task = getTask(ctx, id)
-  if (task.section === 'inbox') return ['Inbox']
+  if (task.section === 'inbox' && task.parentId === null) return ['Inbox']
   const path: string[] = []
   let parentId = task.parentId
   while (parentId !== null) {

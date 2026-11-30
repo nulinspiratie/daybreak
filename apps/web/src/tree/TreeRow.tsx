@@ -1,6 +1,7 @@
+import { daysBetween } from '@daybreak/core/dates'
 import { memo, useEffect, useRef } from 'react'
 import { DayCell } from './DayCell'
-import type { FlatRow } from './flatten'
+import { type FlatRow, isProjectInbox } from './flatten'
 import { RowCheckbox, type RowState } from './RowCheckbox'
 import { quickAction, rowControlClick } from './rowControlClick'
 import { EditingTag, TitleEditor } from './TitleEditor'
@@ -27,6 +28,22 @@ export interface TreeRowProps {
   previewToday?: boolean
   /** Double-click on the title: edit it. */
   onEditTitle?: (id: string) => void
+  /** The task selected in My Day: highlighted here and scrolled into view. */
+  linked?: boolean
+}
+
+/** Open tasks scheduled further ahead than this many days are dimmed in the tree. */
+export const DISTANT_DAYS = 7
+
+/** True for an open task scheduled more than DISTANT_DAYS days after `today`. */
+export function isDistant(row: FlatRow, today: string): boolean {
+  const { status, scheduledOn } = row.node
+  return (
+    status === 'open' &&
+    scheduledOn !== null &&
+    today !== '' &&
+    daysBetween(today, scheduledOn) > DISTANT_DAYS
+  )
 }
 
 /** The look of a row's checkbox and title. */
@@ -48,6 +65,7 @@ export const GUIDE_DOTS = (
 
 export const TreeRow = memo(function TreeRow(p: TreeRowProps) {
   const { row, selected } = p
+  const linked = p.linked === true
   const { node, depth } = row
   const state = stateOf(row)
   const closed = state === 'done' || state === 'cancelled'
@@ -60,6 +78,9 @@ export const TreeRow = memo(function TreeRow(p: TreeRowProps) {
     editing && 'row--editing',
     state === 'doing' && 'row--doing',
     state === 'done' && 'row--done',
+    isProjectInbox(row) && 'row--pinbox',
+    isDistant(row, p.today) && 'row--distant',
+    linked && 'row--linked',
   ]
   const titleCls = [
     'row__title',
@@ -70,8 +91,8 @@ export const TreeRow = memo(function TreeRow(p: TreeRowProps) {
   const collapsed = row.hasChildren && node.collapsed
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (selected) ref.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [selected])
+    if (selected || linked) ref.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [selected, linked])
 
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: keys are handled by the one global listener (useKeyboard)

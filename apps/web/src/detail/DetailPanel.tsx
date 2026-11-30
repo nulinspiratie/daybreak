@@ -461,7 +461,8 @@ export function DetailPanel() {
         task: hit.node,
         mark: hit.node.mark,
         children: hit.node.children,
-        path: hit.node.section === 'inbox' ? ['Inbox'] : hit.ancestors,
+        path:
+          hit.node.section === 'inbox' && hit.node.parentId === null ? ['Inbox'] : hit.ancestors,
       }
     } else {
       // Listed in My Day but not in the tree (a task closed days ago).

@@ -124,6 +124,7 @@ const NAV: Row[] = [
   { name: 'F2', ev: () => key('F2'), mode: 'navigate', pane: 'both', want: 'edit.start' },
   { name: 'Esc', ev: () => key('Escape'), mode: 'navigate', pane: 'both', want: 'escape' },
   { name: 'I', ev: () => key('i'), mode: 'navigate', pane: 'both', want: 'new.inbox' },
+  { name: 'P', ev: () => key('p'), mode: 'navigate', pane: 'both', want: 'new.projectInbox' },
   {
     name: 'Shift+Del',
     ev: () => key('Delete', { shiftKey: true }),

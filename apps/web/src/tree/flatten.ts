@@ -13,16 +13,23 @@ export interface FlatRow {
 
 export const DRAFT_ID = 'draft'
 
+/** A task in a project's inbox: section 'inbox' under a project (Inbox's own tasks have no parent). */
+export const isProjectInbox = (t: { section: Section; parentId: string | null }): boolean =>
+  t.section === 'inbox' && t.parentId !== null
+
 function walk(
   nodes: TreeNode[],
   depth: number,
-  section: Section,
   parentId: string | null,
   out: FlatRow[],
+  open: ReadonlySet<string>,
 ): void {
-  for (const n of nodes) {
-    out.push({ id: n.id, node: n, depth, section, parentId, hasChildren: n.children.length > 0 })
-    if (!n.collapsed) walk(n.children, depth + 1, section, n.id, out)
+  for (const raw of nodes) {
+    // Shown open for linked selection, without saving the fold.
+    const n = raw.collapsed && open.has(raw.id) ? { ...raw, collapsed: false } : raw
+    const hasChildren = n.children.length > 0
+    out.push({ id: n.id, node: n, depth, section: n.section, parentId, hasChildren })
+    if (!n.collapsed) walk(n.children, depth + 1, n.id, out, open)
   }
 }
 
@@ -73,11 +80,19 @@ function draftRow(draft: Draft, depth: number): FlatRow {
   }
 }
 
-/** Visible rows in display order (Inbox, then Projects), with the draft row spliced in. */
-export function flatten(view: TreeView, draft?: Draft | null): FlatRow[] {
+/**
+ * Visible rows in display order (Inbox, then Projects, each project's inbox before its subtasks),
+ * with the draft row spliced in. Tasks in `open` show their children even when collapsed: the
+ * ancestors linked selection reveals without saving a fold.
+ */
+export function flatten(
+  view: TreeView,
+  draft?: Draft | null,
+  open: ReadonlySet<string> = new Set(),
+): FlatRow[] {
   const rows: FlatRow[] = []
-  walk(view.inbox, 0, 'inbox', null, rows)
-  walk(view.projects, 0, 'projects', null, rows)
+  walk(view.inbox, 0, null, rows, open)
+  walk(view.projects, 0, null, rows, open)
   if (!draft) return rows
 
   const parentIdx = draft.parentId === null ? -1 : rowIndex(rows, draft.parentId)
@@ -87,12 +102,18 @@ export function flatten(view: TreeView, draft?: Draft | null): FlatRow[] {
   const beforeIdx = draft.beforeId === undefined ? -1 : rowIndex(rows, draft.beforeId)
   if (afterIdx >= 0) at = afterSubtree(rows, afterIdx)
   else if (beforeIdx >= 0) at = beforeIdx
-  else if (parentIdx >= 0) at = afterSubtree(rows, parentIdx)
+  else if (parentIdx >= 0 && draft.section === 'inbox') {
+    // The end of the project's inbox, which sits right under the project.
+    at = parentIdx + 1
+    while (rows[at] && isProjectInbox(rows[at]!) && rows[at]!.parentId === draft.parentId) at++
+  } else if (parentIdx >= 0) at = afterSubtree(rows, parentIdx)
   else {
     // End of the section's top level: after the section's last row.
     let last = -1
+    // A project's inbox rows are in section 'inbox' but belong to Projects' part of the tree.
+    const global = (r: FlatRow) => r.section === 'inbox' && r.parentId === null
     rows.forEach((r, i) => {
-      if (r.section === draft.section) last = i
+      if (draft.section === 'inbox' ? global(r) : !global(r)) last = i
     })
     at = last + 1
     if (last < 0 && draft.section === 'projects') at = rows.length

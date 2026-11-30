@@ -22,6 +22,11 @@ export interface UiState {
   /** Bumped by Ctrl+O on an open detail panel: the notes go into edit mode. */
   notesNonce: number
   showCompleted: boolean
+  /**
+   * Collapsed ancestors of the task selected in My Day, shown open in the tree (linked selection)
+   * without saving the fold. Replaced when My Day's selection moves, so they fold back up.
+   */
+  revealed: ReadonlySet<string>
   clearedTree: ClearedTasks
   clearedDay: { date: string; tasks: ClearedTasks } | null
   reviewOpen: boolean
@@ -107,6 +112,7 @@ export const useUi = create<UiState>((set) => ({
   detailId: null,
   notesNonce: 0,
   showCompleted: false,
+  revealed: new Set(),
   clearedTree: new Map(),
   clearedDay: null,
   reviewOpen: false,

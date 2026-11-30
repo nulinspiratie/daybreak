@@ -32,6 +32,7 @@ export type Command =
   | 'undo'
   | 'redo'
   | 'new.inbox'
+  | 'new.projectInbox'
   | 'edit.commitNew'
   | 'edit.prev'
   | 'edit.next'
@@ -76,6 +77,7 @@ const LETTERS: Record<string, Command> = {
   m: 'pane.toggle',
   n: 'new.today',
   i: 'new.inbox',
+  p: 'new.projectInbox',
   t: 'schedule.today',
   d: 'schedule.pick',
   b: 'schedule.backlog',

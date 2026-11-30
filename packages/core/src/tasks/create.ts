@@ -32,14 +32,15 @@ export interface CreateInput {
 export function createTask(ctx: Ctx, input: CreateInput): Task {
   const title = requireTitle(input.title)
   const parentId = input.parentId ?? null
-  if (input.section === 'inbox' && parentId !== null) {
-    throw new DaybreakError('invalid', 'Inbox tasks cannot have a parent')
-  }
   return transaction(ctx.db, () => {
     if (parentId !== null) {
       const parent = getTask(ctx, parentId)
       if (parent.section !== 'projects') {
         throw new DaybreakError('invalid', `#${parentId} is not a project task`)
+      }
+      // A parent in section 'inbox' means the project's inbox: only top-level projects have one.
+      if (input.section === 'inbox' && parent.parentId !== null) {
+        throw new DaybreakError('invalid', 'Only top-level projects have an inbox')
       }
     }
     const position = positionFor(liveChildren(ctx, parentId, input.section), {

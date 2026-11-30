@@ -213,11 +213,11 @@ function DragCard({ env, s, grabX }: { env: CommandEnv; s: DragState; grabX: num
 const countDescendants = (n: TreeNode): number =>
   n.children.reduce((sum, c) => sum + 1 + countDescendants(c), 0)
 
-/** My Day's path for a tree task: its ancestors' titles, or "Inbox". */
+/** My Day's path for a tree task: its ancestors' titles (a project inbox task's is its project), or "Inbox". */
 function treePath(env: CommandEnv, id: string): string[] {
   const path: string[] = []
   let row = env.rows.find((r) => r.id === id)
-  if (row?.section === 'inbox') return ['Inbox']
+  if (row?.section === 'inbox' && row.parentId === null) return ['Inbox']
   while (row?.parentId) {
     const parentId: string = row.parentId
     row = env.rows.find((r) => r.id === parentId)
