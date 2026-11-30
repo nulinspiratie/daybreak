@@ -9,7 +9,8 @@ const MARKER = { open: '[ ]', done: '[x]', cancelled: '[-]' } as const
 /**
  * A task and its live subtree as Markdown: the task is the `# ` heading, children
  * are nested `- [ ]` items (2 spaces per level) with their notes indented under them.
- * A project's inbox comes first, as its own flat list under "Inbox:".
+ * A project's inbox comes first, as its own flat list under "Inbox:" (for the root, a line of
+ * its own; for a nested project, an "- Inbox:" item over its inbox tasks).
  */
 export function exportProject(ctx: Ctx, id: string): string {
   const root = getTask(ctx, id)
@@ -31,6 +32,11 @@ export function exportProject(ctx: Ctx, id: string): string {
   const walk = (parentId: string, level: number) => {
     for (const t of liveChildren(ctx, parentId, root.section)) {
       item(t, level)
+      const inbox = liveChildren(ctx, t.id, 'inbox')
+      if (inbox.length > 0) {
+        lines.push(`${'  '.repeat(level + 1)}- Inbox:`)
+        for (const x of inbox) item(x, level + 2)
+      }
       walk(t.id, level + 1)
     }
   }

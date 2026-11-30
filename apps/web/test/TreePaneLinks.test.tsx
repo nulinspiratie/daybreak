@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { TreeNode, TreeView } from '@daybreak/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetPendingIds } from '../src/tree/optimistic'
 import { TreePane } from '../src/tree/TreePane'
@@ -108,6 +108,22 @@ describe('project inbox in the tree', () => {
     expect(rows[at - 1]!.textContent).toContain('Book cooldown')
   })
 
+  it("a nested project's carried-over inbox has no + (it takes no new tasks)", async () => {
+    tree.projects = [
+      node(
+        'P',
+        [node('Q', [pi('q0', 'Q', { title: 'Old loose task' })], { parentId: 'P', title: 'Q' })],
+        {
+          title: 'Fridge 3',
+        },
+      ),
+    ]
+    await start()
+    expect(screen.getByText('Old loose task')).toBeTruthy()
+    expect(document.querySelectorAll('.tree__pinbox')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: "Add to this project's inbox (P)" })).toBeNull()
+  })
+
   it('dims an open task scheduled more than a week ahead', async () => {
     await start()
     expect(rowOf('Check for a new course').className).toContain('row--distant')
@@ -137,6 +153,16 @@ describe('linked selection', () => {
     act(() => ui().set({ pane: 'tree' }))
     expect(screen.getByText('Message X')).toBeTruthy()
     expect(rowOf('Message X').className).not.toContain('row--linked')
+  })
+
+  it('a revealed row takes clicks and keys like any visible row', async () => {
+    await start()
+    act(() => ui().set({ pane: 'day', daySel: 'tw' }))
+    await screen.findByText('Install TWPA')
+    fireEvent.click(within(rowOf('Install TWPA')).getByLabelText('Tick off'))
+    await waitFor(() =>
+      expect(fake().calls).toContainEqual(['PATCH', '/api/tasks/tw', { status: 'done' }]),
+    )
   })
 
   it('the chevron on a revealed row folds it again without saving', async () => {

@@ -113,28 +113,31 @@ function ProjectInboxHead({
 }: {
   depth: number
   count: number
-  onAdd: () => void
+  /** Omitted for a nested project's carried-over inbox, which takes no new tasks. */
+  onAdd?: () => void
 }) {
   return (
     <div className="tree__pinbox" role="none" style={{ paddingLeft: 76 + depth * 22 }}>
       <span>Inbox</span>
       <span className="tree__section-count">{count}</span>
-      <button
-        type="button"
-        className="tree__section-add"
-        aria-label="Add to this project's inbox (P)"
-        title="Add to this project's inbox (P)"
-        onClick={(e) => rowControlClick(e, onAdd)}
-      >
-        <svg aria-hidden="true" width="9" height="9" viewBox="0 0 16 16">
-          <path
-            d="M8 2.5v11M2.5 8h11"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-        </svg>
-      </button>
+      {onAdd && (
+        <button
+          type="button"
+          className="tree__section-add"
+          aria-label="Add to this project's inbox (P)"
+          title="Add to this project's inbox (P)"
+          onClick={(e) => rowControlClick(e, onAdd)}
+        >
+          <svg aria-hidden="true" width="9" height="9" viewBox="0 0 16 16">
+            <path
+              d="M8 2.5v11M2.5 8h11"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
+      )}
     </div>
   )
 }
@@ -340,7 +343,7 @@ export function TreePane() {
               project.node.children.filter((c) => c.section === 'inbox' && c.status === 'open')
                 .length
             }
-            onAdd={() => onNewProjectInbox(project.id)}
+            onAdd={project.parentId === null ? () => onNewProjectInbox(project.id) : undefined}
           />
         )}
         <DragRow

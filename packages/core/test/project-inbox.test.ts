@@ -123,15 +123,16 @@ describe('project inbox: moveTask', () => {
     expect(codeOf(() => moveTask(ctx, ids.P, { parentId: null, section: 'inbox' }))).toBe('invalid')
   })
 
-  it('nesting a project keeps its inbox, which can still be reordered', async () => {
+  it('nesting a project keeps its inbox; a task moved out can be put back (undo)', async () => {
     const { ctx, ids } = await setup()
     indent(ctx, ids.B)
     expect(getTask(ctx, ids.b1)).toMatchObject({ parentId: ids.B, section: 'inbox' })
-    const b2 = createTask(ctx, { title: 'b2', section: 'projects', parentId: ids.B })
-    moveTask(ctx, b2.id, { parentId: null, section: 'inbox' })
+    // Out to Inbox and back, as undo does it: the inbox was emptied in between.
+    moveTask(ctx, ids.b1, { parentId: null, section: 'inbox' })
     moveTask(ctx, ids.b1, { parentId: ids.B, section: 'inbox' })
-    expect(getTask(ctx, ids.b1).parentId).toBe(ids.B)
-    expect(codeOf(() => moveTask(ctx, b2.id, { parentId: ids.B, section: 'inbox' }))).toBe(
+    expect(getTask(ctx, ids.b1)).toMatchObject({ parentId: ids.B, section: 'inbox' })
+    // New tasks are still only created in top-level project inboxes.
+    expect(codeOf(() => createTask(ctx, { title: 'x', section: 'inbox', parentId: ids.B }))).toBe(
       'invalid',
     )
   })

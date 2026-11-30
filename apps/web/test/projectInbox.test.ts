@@ -164,6 +164,29 @@ describe('dragging and project inboxes', () => {
   })
 })
 
+describe("a nested project's carried-over inbox", () => {
+  // P > Q > [inbox: n1, n2]; Inbox: i1.
+  const nested: TreeView = {
+    today: '2026-11-09',
+    inbox: [node('i1', [], { section: 'inbox' })],
+    projects: [node('P', [node('Q', [pi('n1', 'Q'), pi('n2', 'Q')], { parentId: 'P' })])],
+    hiddenCompletedCount: 0,
+  }
+  const rows = flatten(nested)
+
+  it('takes no drops from elsewhere', () => {
+    expect(projectDrop(rows, 'i1', 'n1', 0)).toBeNull()
+  })
+
+  it('still reorders its own tasks', () => {
+    expect(projectDrop(rows, 'n1', 'n2', 0)).toMatchObject({
+      parentId: 'Q',
+      section: 'inbox',
+      afterId: 'n2',
+    })
+  })
+})
+
 describe('dim distant tasks', () => {
   const row = (scheduledOn: string | null, status: 'open' | 'done' = 'open') =>
     flatten({

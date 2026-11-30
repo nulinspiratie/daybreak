@@ -46,6 +46,26 @@ describe('exportProject', () => {
     expect(lines[at + 1]).toMatch(/^ {4}\S/)
   })
 
+  it("lists a nested project's inbox under it", async () => {
+    const d = await make()
+    const p = d.create({ title: 'P', section: 'projects' })
+    const q = d.create({ title: 'Q', section: 'projects' })
+    const q0 = d.create({ title: 'q0', section: 'inbox', parentId: q.id })
+    const q1 = d.create({ title: 'q1', section: 'projects', parentId: q.id })
+    d.nudge(q.id, 'indent')
+    expect(d.exportProject(p.id)).toBe(
+      [
+        `# P (#${p.id})`,
+        '',
+        `- [ ] Q (#${q.id})`,
+        '  - Inbox:',
+        `    - [ ] q0 (#${q0.id})`,
+        `  - [ ] q1 (#${q1.id})`,
+        '',
+      ].join('\n'),
+    )
+  })
+
   it('marks cancelled with [-], skips deleted tasks, and labels scheduled roots', async () => {
     const d = await make()
     const p = d.create({ title: 'P', section: 'projects' })

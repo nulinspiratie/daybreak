@@ -1021,6 +1021,11 @@ kbd {
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
 }
 
+.dayadd__menu--below {
+  top: calc(100% + 4px);
+  bottom: auto;
+}
+
 .dayadd__option {
   display: flex;
   align-items: center;

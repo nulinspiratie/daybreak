@@ -705,8 +705,10 @@ function previousSibling(rows: FlatRow[], i: number): FlatRow | undefined {
   const { depth, section } = rows[i]!
   for (let j = i - 1; j >= 0; j--) {
     const r = rows[j]!
+    // Deeper rows (a sibling's subtasks or project inbox) are passed over before sections count.
+    if (r.depth > depth) continue
     if (r.depth < depth || r.section !== section) return undefined
-    if (r.depth === depth) return r
+    return r
   }
   return undefined
 }

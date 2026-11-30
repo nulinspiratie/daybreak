@@ -674,6 +674,52 @@ describe('add field', () => {
     err.mockRestore()
   })
 
+  it('a refused filed add puts back its title and project only into an empty, unfiled field', async () => {
+    let refuse = true
+    fake().reply = async (method, path) => {
+      if (method === 'POST' && path === '/api/tasks' && refuse)
+        throw new ApiError(400, 'invalid', 'nope')
+      if (method === 'GET' && path === '/api/status')
+        return { today: TODAY, needsReview: false, dayStartsAt: '04:00' }
+      if (method === 'GET' && path.startsWith('/api/day/')) return day()
+      if (method === 'GET')
+        return {
+          today: TODAY,
+          inbox: [],
+          projects: [node('fr3', [], { title: 'Fridge 3' })],
+          hiddenCompletedCount: 0,
+        }
+      return {}
+    }
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await start([item('a')])
+    const input = addField()
+    input.focus()
+    await flush()
+    const file = async (title: string) => {
+      fireEvent.change(input, {
+        target: { value: `${title} @fr`, selectionStart: title.length + 4 },
+      })
+      await screen.findByRole('listbox', { name: 'Projects' })
+      fireEvent.keyDown(input, { key: 'Enter' }) // pick
+      fireEvent.keyDown(input, { key: 'Enter' }) // add
+    }
+    // Typed on before the refusal arrives: neither the title nor the project comes back.
+    await file('first')
+    fireEvent.change(input, { target: { value: 'second' } })
+    await flush()
+    expect(addField().value).toBe('second')
+    expect(screen.queryByText('Fridge 3')).toBeNull()
+    // Left empty: both come back, so Enter retries it in the same place.
+    fireEvent.change(input, { target: { value: '' } })
+    await file('third')
+    await flush()
+    expect(addField().value).toBe('third')
+    expect(screen.getByText('Fridge 3')).toBeTruthy()
+    refuse = false
+    err.mockRestore()
+  })
+
   it('fast repeated adds are posted in the order typed', async () => {
     await start([item('a')])
     const input = addField()

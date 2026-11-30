@@ -137,6 +137,10 @@ function intoProjectInbox(
 ): DropProjection | null {
   if (hasSubtasks(active)) return null
   const { parentId, depth } = rows[to]!
+  const project = rows.find((r) => r.id === parentId)
+  // Only top-level projects take new inbox tasks; a nested one's carried inbox only reorders.
+  const staying = active.section === 'inbox' && active.parentId === parentId
+  if (project && project.parentId !== null && !staying) return null
   const moved = [...rows]
   moved.splice(from, 1)
   moved.splice(to, 0, active)
@@ -144,7 +148,6 @@ function intoProjectInbox(
     r && r.id !== active.id && isProjectInbox(r) && r.parentId === parentId ? r : undefined
   const prev = mate(moved[to - 1])
   const next = mate(moved[to + 1])
-  const project = rows.find((r) => r.id === parentId)
   const p: DropProjection = { parentId, section: 'inbox', depth, label: '' }
   if (prev) {
     p.afterId = prev.id

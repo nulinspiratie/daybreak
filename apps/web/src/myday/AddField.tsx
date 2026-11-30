@@ -1,5 +1,5 @@
 import type { Task } from '@daybreak/core'
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { useMutate, useStatus, useTree } from '../api/hooks'
 import { toast } from '../shell/toastStore'
@@ -20,6 +20,11 @@ export function AddField({ today }: { today: string }) {
   const [hi, setHi] = useState(0)
   const [dismissedAt, setDismissedAt] = useState<number | null>(null)
   const ref = useRef<HTMLInputElement>(null)
+  /** What the field holds now, for a failed add deciding whether it may put its capture back. */
+  const current = useRef({ text, project })
+  current.current = { text, project }
+  /** True when the list doesn't fit above the field inside My Day's scroll area: it opens below. */
+  const [below, setBelow] = useState(false)
   const showCompleted = useUi((s) => s.showCompleted)
   const { data: tree } = useTree(showCompleted ? 'all' : 'recent')
   const projects = useMemo(
@@ -142,8 +147,13 @@ export function AddField({ today }: { today: string }) {
       (e: unknown) => {
         console.error(e)
         toast.show({ message: `Couldn't save '${title}'` })
-        setText((now) => (now === '' ? title : now))
-        setProject((now) => now ?? into)
+        // Put the capture back (title and project together) only into an empty, unfiled field,
+        // so a newer capture is never mixed with it.
+        const now = current.current
+        if (now.text === '' && now.project === null) {
+          setText(title)
+          setProject(into)
+        }
       },
     )
   }
@@ -200,12 +210,27 @@ export function AddField({ today }: { today: string }) {
     }
   }
 
+  // Above the field by default (it sits at the bottom of My Day); below when the scroll area has
+  // too little room above it, as on an empty day.
+  useLayoutEffect(() => {
+    const field = ref.current?.closest('.dayadd')
+    if (!listOpen || !field) return
+    const scroller = field.closest('.daybody') ?? document.body
+    const room = field.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+    setBelow(room < (matches.length + 1) * 30 + 16)
+  }, [listOpen, matches.length])
+
   const syncCaret = (el: HTMLInputElement) => setCaret(el.selectionStart ?? el.value.length)
 
   return (
     <label className="dayadd">
       {listOpen && (
-        <div className="dayadd__menu" role="listbox" id="dayadd-projects" aria-label="Projects">
+        <div
+          className={`dayadd__menu${below ? ' dayadd__menu--below' : ''}`}
+          role="listbox"
+          id="dayadd-projects"
+          aria-label="Projects"
+        >
           {matches.map((m, i) => (
             // biome-ignore lint/a11y/useKeyWithClickEvents: the field keeps focus and handles ↑↓ and Enter for the list.
             <div

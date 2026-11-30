@@ -26,11 +26,9 @@ export function moveTask(ctx: Ctx, id: string, to: MoveTarget): Task {
       if (parent.id === id || descendants.some((d) => d.id === parent.id)) {
         throw new DaybreakError('invalid', 'A task cannot move under itself or its own descendant')
       }
-      // Only top-level projects get an inbox. One that came along when its project was nested
-      // still takes reordering within it.
-      const staying = task.section === 'inbox' && task.parentId === parent.id
-      if (to.section === 'inbox' && parent.parentId !== null && !staying)
-        throw new DaybreakError('invalid', 'Only top-level projects have an inbox')
+      // New inbox tasks are filed only into top-level projects (createTask, and the UI's drops,
+      // P and Mod+↑↓). A move into a nested project's inbox is still accepted: a project nested
+      // with its inbox keeps it, and undo must be able to put a task back there.
     }
 
     const all = liveChildren(ctx, to.parentId, to.section)

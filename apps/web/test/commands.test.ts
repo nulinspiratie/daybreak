@@ -854,6 +854,17 @@ describe('P: new task in the project inbox', () => {
   })
 })
 
+describe('drafts next to a project inbox', () => {
+  it('Tab on a top-level draft below a project with only an inbox makes it a subtask', async () => {
+    const v = view()
+    v.projects.splice(1, 0, node('pp', [node('l1', [], { section: 'inbox', parentId: 'pp' })]))
+    const d = { section: 'projects' as const, parentId: null, afterId: 'pp' }
+    ui().set({ draft: d, editing: { id: 'draft', initial: '', text: 'x' }, treeSel: 'draft' })
+    await run('indent', { rows: flatten(v, d), ui: ui() })
+    expect(ui().draft).toEqual({ section: 'projects', parentId: 'pp' })
+  })
+})
+
 describe('linked selection folds', () => {
   it('Mod+← on a task shown open only for linked selection just stops showing it', async () => {
     select('p2')
