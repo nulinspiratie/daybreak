@@ -20,11 +20,11 @@
     "lint": "biome ci --error-on-warnings ."
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.1",
-    "@types/bun": "^1.4.4",
-    "@types/node": "22",
+    "@biomejs/biome": "2.6.9",
+    "@types/bun": "^1.4.5",
+    "@types/node": "26",
     "typescript": "^7.0.2",
-    "vitest": "5.0.5"
+    "vitest": "5.1.2"
   },
   "overrides": {
     "@babel/runtime": "7.29.10",
