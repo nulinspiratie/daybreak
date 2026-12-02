@@ -91,7 +91,7 @@ A fixed column (about 40–52 px, right-aligned, tabular numbers, 11 px) left of
 - Returning to the app window focuses the inline add field after checking the current day. It does not interrupt title editing, another text field, task details, a picker, dragging, a pending parent-close confirmation, or the morning review. An unfinished capture keeps its text and caret. Clicking a task or using the keyboard while the status check is pending takes precedence; leaving the window cancels the pending focus. Launching the app does not itself move focus to capture.
 - Del (or B) takes the selected task off today and shows "Removed '…' from My Day · Undo (Z)". The task stays in the tree. Shift+Del deletes the task itself.
 - Dragging a My Day row onto the tree also takes it off today. While it's over the tree, the tree gets a grey frame, the card's title is struck through with "Remove from My Day" in red under it, and the bar under the tree says "Remove from My Day · the task stays in the tree · Esc cancels".
-- Double-click on a title edits it.
+- Double-click on a title edits it. While editing an existing My Day title, `@` opens the same project list as the add field. Enter, Tab or a click picks a project, removes the `@...` text and moves the task to the end of that project's inbox immediately, without leaving edit mode. Its scheduled day, My Day order, notes and status stay unchanged. Esc closes suggestions first; another Esc saves the title and leaves editing. The move can be undone with Z after leaving edit mode. Tasks with subtasks cannot move into an inbox; a refused move shows the server's error and leaves the task in its original location.
 - Empty state: "Drag tasks in from the tree, or press T on a selected task".
 
 ### Task detail panel

@@ -1,4 +1,6 @@
 import { type FocusEvent, useEffect, useLayoutEffect, useRef } from 'react'
+import type { ProjectChoice } from '../myday/projectMatch'
+import { useProjectPicker } from '../myday/useProjectPicker'
 import { useUi } from '../ui/store'
 
 /** Set while a pointer button is held: a blur during a press is the user clicking away. */
@@ -17,6 +19,8 @@ export interface TitleEditorProps {
   placeholder?: string
   /** The user left the row: save and return to navigate mode. */
   onLeave: (id: string) => void
+  projects?: readonly ProjectChoice[]
+  onFileInProject?: (id: string, project: ProjectChoice) => void
 }
 
 function setText(text: string): void {
@@ -28,9 +32,26 @@ function setText(text: string): void {
  * A row's title while it is edited. Its keys go to the one global handler (useKeyboard), which lets
  * this input through because of `data-title-editor`; the text lives in the store's `editing`.
  */
-export function TitleEditor({ id, strong, placeholder, onLeave }: TitleEditorProps) {
+export function TitleEditor({
+  id,
+  strong,
+  placeholder,
+  onLeave,
+  projects = [],
+  onFileInProject,
+}: TitleEditorProps) {
   const text = useUi((s) => s.editing?.text ?? '')
   const ref = useRef<HTMLInputElement>(null)
+  const picker = useProjectPicker(
+    text,
+    ref,
+    projects,
+    (project, next) => {
+      setText(next.text.trim())
+      onFileInProject?.(id, project)
+    },
+    onFileInProject !== undefined,
+  )
 
   useEffect(() => {
     window.addEventListener('pointerdown', onPointerDown, true)
@@ -64,7 +85,7 @@ export function TitleEditor({ id, strong, placeholder, onLeave }: TitleEditorPro
     if (pointerDown || e.relatedTarget !== null || !document.hasFocus()) onLeave(id)
   }
 
-  return (
+  const input = (
     <input
       ref={ref}
       className={`row__editor${strong ? ' row__editor--strong' : ''}`}
@@ -74,9 +95,27 @@ export function TitleEditor({ id, strong, placeholder, onLeave }: TitleEditorPro
       autoComplete="off"
       placeholder={placeholder}
       value={text}
-      onChange={(e) => setText(e.target.value)}
+      {...(onFileInProject && {
+        role: 'combobox',
+        'aria-expanded': picker.open,
+        ...picker.inputProps,
+      })}
+      onChange={(e) => {
+        setText(e.target.value)
+        picker.changed(e.target)
+      }}
+      onSelect={(e) => picker.syncCaret(e.currentTarget)}
+      onKeyDown={picker.onKeyDown}
       onBlur={onBlur}
     />
+  )
+  return onFileInProject ? (
+    <span className="dayrow__editor">
+      {input}
+      {picker.menu}
+    </span>
+  ) : (
+    input
   )
 }
 

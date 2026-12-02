@@ -51,6 +51,7 @@ const EDIT: readonly Hint[] = [
 /** My Day has no drafts or indenting: Enter saves like Esc. */
 const EDIT_DAY: readonly Hint[] = [
   ['Enter', 'Save'],
+  ['@', 'File in a project'],
   ['Esc', 'Done'],
 ]
 

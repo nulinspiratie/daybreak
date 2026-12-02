@@ -742,11 +742,119 @@ describe('add field', () => {
 })
 
 describe('inline title edit', () => {
-  const editor = () => screen.getByRole('textbox', { name: 'Task title' }) as HTMLInputElement
+  const editor = () => screen.getByRole('combobox', { name: 'Task title' }) as HTMLInputElement
   const type = (text: string) =>
     act(async () => {
       fireEvent.change(editor(), { target: { value: text } })
     })
+
+  it.each([
+    'Enter',
+    'Tab',
+    'click',
+  ])('%s picks a project for an existing task without recreating or rescheduling it', async (pick) => {
+    projects = [node('fr3', [], { title: 'Fridge 3' })]
+    await start([item('a', { notes: 'Keep these notes' }), item('b')], 'a')
+    await press('Enter')
+    fireEvent.change(editor(), { target: { value: 'Title a @fr', selectionStart: 11 } })
+    const option = await screen.findByRole('option', { name: 'Fridge 3' })
+    if (pick === 'click') fireEvent.click(option)
+    else await press(pick)
+    await flush()
+
+    expect(editor().value).toBe('Title a')
+    expect(ui().editing?.id).toBe('a')
+    expect(ui().daySel).toBe('a')
+    expect(writes()).toEqual([['POST', '/api/tasks/a/move', { parentId: 'fr3', section: 'inbox' }]])
+    await press('Escape')
+    await flush()
+    expect(writes()).toHaveLength(1)
+  })
+
+  it('Esc dismisses project suggestions before leaving the existing title editor', async () => {
+    projects = [node('fr3', [], { title: 'Fridge 3' })]
+    await start([item('a')], 'a')
+    await press('Enter')
+    fireEvent.change(editor(), { target: { value: 'Title a @fr', selectionStart: 11 } })
+    await screen.findByRole('listbox', { name: 'Projects' })
+    await press('Escape')
+    expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull()
+    expect(editor().value).toBe('Title a @fr')
+    expect(writes()).toEqual([])
+    await press('Escape')
+    await flush()
+    expect(writes()).toEqual([['PATCH', '/api/tasks/a', { title: 'Title a @fr' }]])
+  })
+
+  it('reassigns an existing project task, updates its path and can undo the move', async () => {
+    const original = item('a', { parentId: 'old', dayPosition: 'a0', notes: 'Keep me' }, ['Old'])
+    projects = [
+      node('old', [node('a', [], original.task)], { title: 'Old' }),
+      node('fr3', [], { title: 'Fridge 3' }),
+    ]
+    const reply = fake().reply
+    fake().reply = async (method, path, body) => {
+      if (method === 'POST' && path === '/api/tasks/a/move') {
+        const { parentId, section } = body as Pick<Task, 'parentId' | 'section'>
+        items = items.map((i) =>
+          i.task.id === 'a'
+            ? {
+                ...i,
+                task: { ...i.task, parentId, section },
+                path: [parentId === 'fr3' ? 'Fridge 3' : 'Old'],
+              }
+            : i,
+        )
+        return items[0]!.task
+      }
+      return reply(method, path, body)
+    }
+    await start([original, item('b')], 'a')
+    await press('Enter')
+    fireEvent.change(editor(), { target: { value: 'Title a @', selectionStart: 9 } })
+    await screen.findByRole('option', { name: 'Old' })
+    await press('ArrowDown')
+    expect(screen.getByRole('option', { name: 'Fridge 3' }).getAttribute('aria-selected')).toBe(
+      'true',
+    )
+    await press('Enter')
+    await flush()
+    expect(screen.getByText('Fridge 3', { selector: '.dayrow__path' })).toBeTruthy()
+    expect(items.map((i) => i.task.id)).toEqual(['a', 'b'])
+    expect(items[0]!.task).toEqual({ ...original.task, parentId: 'fr3', section: 'inbox' })
+    await press('Escape')
+    await press('z')
+    await flush()
+    expect(writes()).toEqual([
+      ['POST', '/api/tasks/a/move', { parentId: 'fr3', section: 'inbox' }],
+      ['POST', '/api/tasks/a/move', { parentId: 'old', section: 'projects' }],
+    ])
+    expect(screen.getByText('Old', { selector: '.dayrow__path' })).toBeTruthy()
+  })
+
+  it('reports a refused inbox move for a task with subtasks', async () => {
+    projects = [node('fr3', [], { title: 'Fridge 3' })]
+    const reply = fake().reply
+    fake().reply = async (method, path, body) => {
+      if (method === 'POST' && path === '/api/tasks/a/move')
+        throw new ApiError(400, 'invalid', 'Inbox only takes tasks without subtasks')
+      return reply(method, path, body)
+    }
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await start([{ ...item('a'), totalCount: 1 }], 'a')
+      await press('Enter')
+      fireEvent.change(editor(), { target: { value: 'Title a @fr', selectionStart: 11 } })
+      await screen.findByRole('option', { name: 'Fridge 3' })
+      await press('Enter')
+      await flush()
+      expect(toast.current()?.message).toBe('Inbox only takes tasks without subtasks')
+      expect(editor().value).toBe('Title a')
+      expect(screen.getByText('Inbox', { selector: '.dayrow__path' })).toBeTruthy()
+    } finally {
+      error.mockRestore()
+    }
+  })
 
   it('Enter opens the editor, Esc saves a changed title with one PATCH', async () => {
     await start([item('a'), item('b')], 'a')
@@ -757,7 +865,7 @@ describe('inline title edit', () => {
     await press('Escape')
     await flush()
     expect(writes()).toEqual([['PATCH', '/api/tasks/a', { title: 'Renamed' }]])
-    expect(screen.queryByRole('textbox', { name: 'Task title' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Task title' })).toBeNull()
     expect(ui().editing).toBeNull()
     expect(ui().daySel).toBe('a')
   })
@@ -769,7 +877,7 @@ describe('inline title edit', () => {
     await press('Enter')
     await flush()
     expect(writes()).toEqual([['PATCH', '/api/tasks/a', { title: 'Renamed' }]])
-    expect(screen.queryByRole('textbox', { name: 'Task title' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Task title' })).toBeNull()
     expect(ui().draft).toBeNull()
   })
 
@@ -879,7 +987,7 @@ describe('a task listed in both panes', () => {
     await screen.findAllByText('Title a')
     await press('Enter')
     await flush()
-    const editors = screen.getAllByRole('textbox', { name: 'Task title' })
+    const editors = screen.getAllByRole('combobox', { name: 'Task title' })
     expect(editors).toHaveLength(1)
     expect(editors[0]!.closest('.dayrow')).not.toBeNull()
     expect(document.activeElement).toBe(editors[0])
@@ -897,6 +1005,6 @@ describe('the edited task leaves the list', () => {
       await queue.enqueue(async () => {})
     })
     await waitFor(() => expect(ui().editing).toBeNull())
-    expect(screen.queryByRole('textbox', { name: 'Task title' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Task title' })).toBeNull()
   })
 })

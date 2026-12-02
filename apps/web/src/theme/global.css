@@ -897,6 +897,13 @@ kbd {
   font-size: 13.5px;
 }
 
+.dayrow__editor {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
 .cb--round {
   width: 18px;
   height: 18px;

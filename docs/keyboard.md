@@ -110,6 +110,7 @@ N, I and T work in navigate mode, not while typing. N opens the My Day field; En
 | Action | Keys | Mouse | Status |
 | --- | --- | --- | --- |
 | Start editing the title | Enter or F2 | Double-click the title | built |
+| Assign an existing My Day task to a project's inbox | While editing: `@`, type a project name, then Enter or Tab | Click a project in the `@` list | built |
 | Save and leave | Esc, or click elsewhere | | built |
 | Save and edit the previous / next row | ↑ ↓ in edit mode | | built |
 | Indent / outdent while typing | Tab / Shift+Tab | | built |

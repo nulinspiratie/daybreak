@@ -3,6 +3,7 @@ import { memo, useEffect, useRef } from 'react'
 import { RowCheckbox, type RowState } from '../tree/RowCheckbox'
 import { quickAction } from '../tree/rowControlClick'
 import { EditingTag, TitleEditor } from '../tree/TitleEditor'
+import type { ProjectChoice } from './projectMatch'
 
 export interface DayRowProps {
   item: DayItem
@@ -13,6 +14,8 @@ export interface DayRowProps {
   /** S: toggle the Doing mark. */
   onDoing: (id: string) => void
   onLeaveEdit: (id: string) => void
+  projects: readonly ProjectChoice[]
+  onFileInProject: (id: string, project: ProjectChoice) => void
   /** Id of the confirm note shown under this row, if any. */
   describedBy?: string
   /** Double-click on the title: edit it. */
@@ -43,6 +46,8 @@ export const DayRow = memo(function DayRow({
   onToggleDone,
   onDoing,
   onLeaveEdit,
+  projects,
+  onFileInProject,
   describedBy,
   onEditTitle,
 }: DayRowProps) {
@@ -103,7 +108,13 @@ export const DayRow = memo(function DayRow({
             </span>
           )}
           {editing ? (
-            <TitleEditor id={task.id} strong={doing} onLeave={onLeaveEdit} />
+            <TitleEditor
+              id={task.id}
+              strong={doing}
+              onLeave={onLeaveEdit}
+              projects={projects}
+              onFileInProject={onFileInProject}
+            />
           ) : (
             <span className={titleCls.filter(Boolean).join(' ')}>{task.title}</span>
           )}

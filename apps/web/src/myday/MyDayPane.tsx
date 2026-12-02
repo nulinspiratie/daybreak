@@ -1,8 +1,9 @@
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { Fragment, useCallback, useEffect, useMemo } from 'react'
 import { useDay, useStatus } from '../api/hooks'
+import { moveTo, runCommand } from '../keyboard/commands'
 import type { Command } from '../keyboard/keymap'
-import { useCommandRunner } from '../keyboard/useKeyboard'
+import { reportWriteError, useCommandEnv } from '../keyboard/useKeyboard'
 import { CONFIRM_NOTE_ID, ConfirmNote } from '../shell/ConfirmNote'
 import { KeyHints } from '../shell/KeyHints'
 import { longDate } from '../shell/TitleBar'
@@ -11,6 +12,8 @@ import { finishedIn, useVisibleDayItems } from '../ui/finished'
 import { useUi } from '../ui/store'
 import { AddField } from './AddField'
 import { DayRow } from './DayRow'
+import type { ProjectChoice } from './projectMatch'
+import { useOpenProjects } from './useProjectPicker'
 
 export function MyDayPane() {
   const today = useStatus().data?.today ?? ''
@@ -20,7 +23,23 @@ export function MyDayPane() {
   const editingId = useUi((s) => (s.pane === 'day' ? s.editing?.id : undefined))
   const confirmId = useUi((s) => (s.pane === 'day' ? s.confirm?.id : undefined))
   const setUi = useUi((s) => s.set)
-  const runCommand = useCommandRunner()
+  const getEnv = useCommandEnv()
+  const projects = useOpenProjects()
+  const run = useCallback(
+    (cmd: Command) => {
+      const env = getEnv()
+      if (env) void runCommand(cmd, env).catch(reportWriteError)
+    },
+    [getEnv],
+  )
+  const onFileInProject = useCallback(
+    (id: string, project: ProjectChoice) => {
+      const env = getEnv()
+      if (env)
+        void moveTo(env, id, { parentId: project.id, section: 'inbox' }).catch(reportWriteError)
+    },
+    [getEnv],
+  )
   const dragOff = useUi((s) => s.editing !== null || s.picker !== null)
   const drag = useDrag()
   const paneDrop = usePaneDrop('day')
@@ -64,9 +83,9 @@ export function MyDayPane() {
   const onRowCommand = useCallback(
     (id: string, cmd: Command) => {
       setUi({ daySel: id, pane: 'day' })
-      runCommand(cmd)
+      run(cmd)
     },
-    [setUi, runCommand],
+    [setUi, run],
   )
   const onToggleDone = useCallback((id: string) => onRowCommand(id, 'status.done'), [onRowCommand])
   const onDoing = useCallback((id: string) => onRowCommand(id, 'mark.doing'), [onRowCommand])
@@ -74,9 +93,9 @@ export function MyDayPane() {
   // Blur from the title editor; one that comes after editing moved elsewhere is ignored.
   const onLeaveEdit = useCallback(
     (id: string) => {
-      if (useUi.getState().editing?.id === id) runCommand('edit.exit')
+      if (useUi.getState().editing?.id === id) run('edit.exit')
     },
-    [runCommand],
+    [run],
   )
 
   return (
@@ -139,6 +158,8 @@ export function MyDayPane() {
                     onToggleDone={onToggleDone}
                     onDoing={onDoing}
                     onLeaveEdit={onLeaveEdit}
+                    projects={projects}
+                    onFileInProject={onFileInProject}
                     onEditTitle={onEditTitle}
                     describedBy={confirmId === item.task.id ? CONFIRM_NOTE_ID : undefined}
                   />
