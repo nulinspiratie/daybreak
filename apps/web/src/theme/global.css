@@ -980,13 +980,33 @@ kbd {
   position: relative;
 }
 
+.dayadd:has(.dayadd__chip) {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  row-gap: 6px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.dayadd:has(.dayadd__chip) .dayadd__input {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  width: 100%;
+}
+
+.dayadd:has(.dayadd__chip) .dayadd__key {
+  grid-column: 3;
+  grid-row: 1;
+}
+
 .dayadd__chip {
   display: inline-flex;
   flex: none;
   align-items: center;
   gap: 2px;
   height: 20px;
-  max-width: 40%;
+  max-width: 100%;
+  justify-self: start;
   padding: 0 2px 0 8px;
   border-radius: 10px;
   background: var(--chip);
