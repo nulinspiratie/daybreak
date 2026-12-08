@@ -79,7 +79,6 @@ All text meets 4.5:1 contrast, including the palest day labels. Keep it that way
 - A nested project's carried-over inbox (see spec.md §5) keeps its rows and a read-only INBOX header without the "+": you can select it, but it takes no new tasks or drops from elsewhere. Its own tasks can still be reordered. A nested project has no TASKS header.
 - My Day shows a project inbox task's path as the project ("Fridge 3 readout upgrade").
 - The project's `done/total` counts its inbox too. The Markdown export lists the inbox first, as its own flat list under "Inbox:"; a nested project's inbox is an "- Inbox:" item at the top of its children.
-- The project's `done/total` counts its inbox too. The Markdown export lists the inbox first, as its own flat list under "Inbox:"; a nested project's inbox is an "- Inbox:" item at the top of its children.
 
 ### Day column
 
