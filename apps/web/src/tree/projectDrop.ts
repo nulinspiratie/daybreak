@@ -1,5 +1,5 @@
 import type { Section } from '@daybreak/core'
-import { type FlatRow, isProjectInbox } from './flatten'
+import { type FlatRow, INBOX_HEAD, isProjectInbox, PROJECTS_HEAD, parseHeaderId } from './flatten'
 
 /** Where a dragged tree task lands, as sent to POST /move, plus what the drop indicator shows. */
 export interface DropProjection {
@@ -22,10 +22,10 @@ const SECTION_NAME: Record<Section, string> = { inbox: 'Inbox', projects: 'Proje
  * boundary: an Inbox task (moving down) to the top of Projects, a Projects task (moving up) to
  * the end of Inbox. It is also the only target in an empty section.
  */
-export const PROJECTS_HEAD = 'head:projects'
+export { INBOX_HEAD, PROJECTS_HEAD }
 
 /** The empty-Inbox line, a drop target only while Inbox has no rows: dropped there, a task goes to Inbox. */
-export const INBOX_EMPTY = 'head:inbox'
+export const INBOX_EMPTY = 'empty:inbox'
 
 /** Inbox's own rows, as opposed to a project's inbox. */
 const inInbox = (r: FlatRow) => r.section === 'inbox' && r.parentId === null
@@ -78,6 +78,9 @@ export function projectDrop(
   if (from < 0) return null
   const active = kept[from]!
   if (overId === PROJECTS_HEAD) return acrossHeading(kept, active)
+  if (overId === INBOX_HEAD) return ontoInboxHeader(kept, active)
+  const header = parseHeaderId(overId)
+  if (header?.parentId) return ontoProjectHeader(kept, active, header.section, header.parentId)
   if (overId === INBOX_EMPTY) {
     if (hasSubtasks(active) || kept.some(inInbox)) return null
     return { parentId: null, section: 'inbox', depth: 0, label: 'Level 1 · goes to Inbox' }
@@ -157,6 +160,45 @@ function intoProjectInbox(
     p.label = `Level ${depth + 1} · goes to the top of the inbox of '${short(project?.node.title ?? '')}'`
   }
   return p
+}
+
+/** Dropped on the Inbox header: the top of Inbox. Flat tasks only. */
+function ontoInboxHeader(rows: FlatRow[], active: FlatRow): DropProjection | null {
+  if (hasSubtasks(active)) return null
+  const first = rows.find((r) => inInbox(r) && r.id !== active.id)
+  return {
+    parentId: null,
+    section: 'inbox',
+    depth: 0,
+    ...(first && { beforeId: first.id }),
+    label: 'Level 1 · goes to the top of Inbox',
+  }
+}
+
+/** Dropped on a top-level project's Inbox or Tasks header: the top of that list. */
+function ontoProjectHeader(
+  rows: FlatRow[],
+  active: FlatRow,
+  section: Section,
+  projectId: string,
+): DropProjection | null {
+  const project = rows.find((r) => r.id === projectId)
+  if (!project || project.id === active.id || project.parentId !== null) return null
+  if (section === 'inbox' && hasSubtasks(active)) return null
+  const first = rows.find(
+    (r) => r.parentId === projectId && r.section === section && r.id !== active.id,
+  )
+  const name = short(project.node.title)
+  return {
+    parentId: projectId,
+    section,
+    depth: 1,
+    ...(first && { beforeId: first.id }),
+    label:
+      section === 'inbox'
+        ? `Level 2 · goes to the top of the inbox of '${name}'`
+        : `Level 2 · goes to the top of '${name}' tasks`,
+  }
 }
 
 /** Dropped on the Projects heading: just past it, into the other section, at the top level. */

@@ -1,6 +1,6 @@
 import type { TreeView } from '@daybreak/core'
 import { describe, expect, it } from 'vitest'
-import { flatten } from '../src/tree/flatten'
+import { flatten, INBOX_HEAD } from '../src/tree/flatten'
 import {
   INBOX_EMPTY,
   isUnchanged,
@@ -248,6 +248,38 @@ describe('projectDayDrop', () => {
     expect(projectDayDrop(ids, 'b', 'c', 'before')).toBeNull()
     expect(projectDayDrop(ids, 'b', 'a', 'after')).toBeNull()
     expect(projectDayDrop(ids, 'd', null, 'after')).toBeNull()
+  })
+})
+
+describe('the Inbox heading as a drop target', () => {
+  it('a task without subtasks goes to the top of Inbox', () => {
+    expect(projectDrop(rows, 'x', INBOX_HEAD, 0)).toEqual({
+      parentId: null,
+      section: 'inbox',
+      depth: 0,
+      beforeId: 'i1',
+      label: 'Level 1 · goes to the top of Inbox',
+    })
+    expect(projectDrop(rows, 'i2', INBOX_HEAD, 0)).toMatchObject({ beforeId: 'i1' })
+    expect(projectDrop(rows, 'i1', INBOX_HEAD, 0)).toMatchObject({ beforeId: 'i2' })
+  })
+
+  it('a parent gives null', () => {
+    expect(projectDrop(rows, 'r', INBOX_HEAD, 0)).toBeNull()
+  })
+
+  it('an empty Inbox has no anchor', () => {
+    expect(projectDrop(flatten({ ...view, inbox: [] }), 'x', INBOX_HEAD, 0)).toEqual({
+      parentId: null,
+      section: 'inbox',
+      depth: 0,
+      label: 'Level 1 · goes to the top of Inbox',
+    })
+  })
+
+  it('is a different id from the empty-Inbox line', () => {
+    expect(INBOX_EMPTY).toBe('empty:inbox')
+    expect(INBOX_EMPTY).not.toBe(INBOX_HEAD)
   })
 })
 

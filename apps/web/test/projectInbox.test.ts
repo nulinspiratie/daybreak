@@ -176,6 +176,103 @@ describe('dragging and project inboxes', () => {
   })
 })
 
+describe('dropping onto a project inbox header', () => {
+  const rows = flatten(view())
+
+  it('into an empty inbox: no anchor', () => {
+    expect(projectDrop(rows, 'i1', projectInboxHeadId('z'), 0)).toEqual({
+      parentId: 'z',
+      section: 'inbox',
+      depth: 1,
+      label: "Level 2 · goes to the top of the inbox of 'z'",
+    })
+  })
+
+  it('into a non-empty inbox: before its first task', () => {
+    expect(projectDrop(rows, 'b', projectInboxHeadId('p'), 0)).toMatchObject({
+      parentId: 'p',
+      section: 'inbox',
+      depth: 1,
+      beforeId: 'l1',
+    })
+    expect(projectDrop(rows, 'l2', projectInboxHeadId('p'), 0)).toMatchObject({ beforeId: 'l1' })
+    expect(projectDrop(rows, 'l1', projectInboxHeadId('p'), 0)).toMatchObject({ beforeId: 'l2' })
+  })
+
+  it('refuses a task with subtasks, itself, and a project inside the dragged one', () => {
+    expect(projectDrop(rows, 'a', projectInboxHeadId('z'), 0)).toBeNull()
+    expect(projectDrop(rows, 'z', projectInboxHeadId('z'), 0)).toBeNull()
+    expect(projectDrop(rows, 'p', projectInboxHeadId('p'), 0)).toBeNull()
+  })
+
+  it("refuses a nested project's carried-over inbox", () => {
+    const nested = flatten({
+      today: '2026-11-09',
+      inbox: [node('i1', [], { section: 'inbox' })],
+      projects: [node('P', [node('Q', [pi('n1', 'Q')], { parentId: 'P' })])],
+      hiddenCompletedCount: 0,
+    })
+    expect(projectDrop(nested, 'i1', projectInboxHeadId('Q'), 0)).toBeNull()
+  })
+})
+
+describe('dropping onto a project Tasks header', () => {
+  const rows = flatten(view())
+
+  it('a task out of the project inbox lands at the top of an empty Tasks list', () => {
+    const only = flatten({
+      today: '2026-11-09',
+      inbox: [],
+      projects: [node('p', [pi('l1', 'p')])],
+      hiddenCompletedCount: 0,
+    })
+    const drop = projectDrop(only, 'l1', projectTasksHeadId('p'), 0)
+    expect(drop).toEqual({
+      parentId: 'p',
+      section: 'projects',
+      depth: 1,
+      label: "Level 2 · goes to the top of 'p' tasks",
+    })
+    expect(isUnchanged(only, 'l1', drop!)).toBe(false)
+  })
+
+  it('a project inbox task goes before the first regular task', () => {
+    const drop = projectDrop(rows, 'l1', projectTasksHeadId('p'), 0)!
+    expect(drop).toMatchObject({ parentId: 'p', section: 'projects', depth: 1, beforeId: 'a' })
+    expect(isUnchanged(rows, 'l1', drop)).toBe(false)
+  })
+
+  it('takes a task with subtasks from outside', () => {
+    expect(projectDrop(rows, 'q', projectTasksHeadId('p'), 0)).toMatchObject({
+      parentId: 'p',
+      section: 'projects',
+      depth: 1,
+      beforeId: 'a',
+    })
+  })
+
+  it('moves the second task above the first; the first stays unchanged', () => {
+    const second = projectDrop(rows, 'b', projectTasksHeadId('p'), 0)!
+    expect(second).toMatchObject({ beforeId: 'a' })
+    expect(isUnchanged(rows, 'b', second)).toBe(false)
+    const first = projectDrop(rows, 'a', projectTasksHeadId('p'), 0)!
+    expect(first).toMatchObject({ parentId: 'p', section: 'projects', beforeId: 'b' })
+    expect(isUnchanged(rows, 'a', first)).toBe(true)
+  })
+
+  it('refuses itself, a nested project and a project inside the dragged one', () => {
+    expect(projectDrop(rows, 'p', projectTasksHeadId('p'), 0)).toBeNull()
+    const nested = flatten({
+      today: '2026-11-09',
+      inbox: [node('i1', [], { section: 'inbox' })],
+      projects: [node('P', [node('Q', [node('q1')], { parentId: 'P' })])],
+      hiddenCompletedCount: 0,
+    })
+    expect(projectDrop(nested, 'i1', projectTasksHeadId('Q'), 0)).toBeNull()
+    expect(projectDrop(nested, 'P', projectTasksHeadId('Q'), 0)).toBeNull()
+  })
+})
+
 describe("a nested project's carried-over inbox", () => {
   // P > Q > [inbox: n1, n2]; Inbox: i1.
   const nested: TreeView = {
