@@ -149,18 +149,27 @@ describe('moveUp / moveDown', () => {
     expect(outline(ctx)).toBe('projects:\n  A\n    A2\n    A1\n  B\n    B1\ninbox:\n  i1\n  i2')
   })
 
-  it("moveUp from first child becomes last child of parent's previous sibling", async () => {
+  it("moveUp from first child enters its project's inbox, then the previous project's tasks", async () => {
     const { ctx, ids } = await setup()
     ctx.db.run('UPDATE tasks SET collapsed = 1 WHERE id = ?', ids.A)
+    moveUp(ctx, ids.B1)
+    expect(outline(ctx)).toBe('projects:\n  A\n    A1\n    A2\n  B\n    > B1\ninbox:\n  i1\n  i2')
     moveUp(ctx, ids.B1)
     expect(outline(ctx)).toBe('projects:\n  A\n    A1\n    A2\n    B1\n  B\ninbox:\n  i1\n  i2')
     expect(getTask(ctx, ids.A).collapsed).toBe(false)
   })
 
+  it("moveUp from a nested first child becomes last child of the parent's previous sibling", async () => {
+    const { ctx, ids } = await setup('projects:\n  A\n    A1\n  B\n    B1')
+    indent(ctx, ids.B) // B, with B1, is now under A
+    moveUp(ctx, ids.B1)
+    expect(outline(ctx)).toBe('projects:\n  A\n    A1\n      B1\n    B\ninbox:')
+  })
+
   it('moveUp with no such branch is a no-op', async () => {
-    const { ctx, ids } = await setup()
+    const { ctx, ids } = await setup('projects:\n  A\n    A1\n      A1x\n  B')
     const before = outline(ctx)
-    moveUp(ctx, ids.A1)
+    moveUp(ctx, ids.A1) // not flat, so no inbox, and A has no previous project
     expect(outline(ctx)).toBe(before)
   })
 
@@ -168,8 +177,10 @@ describe('moveUp / moveDown', () => {
     const { ctx, ids } = await setup()
     ctx.db.run('UPDATE tasks SET collapsed = 1 WHERE id = ?', ids.B)
     moveDown(ctx, ids.A2)
-    expect(outline(ctx)).toBe('projects:\n  A\n    A1\n  B\n    A2\n    B1\ninbox:\n  i1\n  i2')
+    expect(outline(ctx)).toBe('projects:\n  A\n    A1\n  B\n    > A2\n    B1\ninbox:\n  i1\n  i2')
     expect(getTask(ctx, ids.B).collapsed).toBe(false)
+    moveDown(ctx, ids.A2)
+    expect(outline(ctx)).toBe('projects:\n  A\n    A1\n  B\n    A2\n    B1\ninbox:\n  i1\n  i2')
     const before = outline(ctx)
     moveDown(ctx, ids.B1) // last child of last project: no branch
     expect(outline(ctx)).toBe(before)
