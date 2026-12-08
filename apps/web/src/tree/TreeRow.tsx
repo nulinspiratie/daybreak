@@ -4,6 +4,7 @@ import { DayCell } from './DayCell'
 import { type FlatRow, isProjectInbox } from './flatten'
 import { RowCheckbox, type RowState } from './RowCheckbox'
 import { quickAction, rowControlClick } from './rowControlClick'
+import { TaskLink } from './TaskLink'
 import { EditingTag, TitleEditor } from './TitleEditor'
 
 export interface TreeRowProps {
@@ -200,24 +201,7 @@ export const TreeRow = memo(function TreeRow(p: TreeRowProps) {
           />
         </svg>
       )}
-      {node.link !== null && node.link.trim() !== '' && (
-        <svg
-          role="img"
-          aria-label="Has a link"
-          className="row__icon"
-          width="12"
-          height="12"
-          viewBox="0 0 16 16"
-        >
-          <path
-            d="M6.5 9.5l3-3M7 4.5l1-1a2.8 2.8 0 0 1 4 4l-1 1M9 11.5l-1 1a2.8 2.8 0 0 1-4-4l1-1"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.3"
-            strokeLinecap="round"
-          />
-        </svg>
-      )}
+      {node.link !== null && node.link.trim() !== '' && <TaskLink id={row.id} link={node.link} />}
       {collapsed && (
         <span className="row__count">
           {node.doneCount}/{node.totalCount}

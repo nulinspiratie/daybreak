@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import type { TreeNode } from '@daybreak/core'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FlatRow } from '../src/tree/flatten'
@@ -127,11 +128,25 @@ describe('TreeRow', () => {
   it('shows note and link icons only when present', () => {
     const { unmount } = show(row())
     expect(screen.queryByLabelText('Has notes')).toBeNull()
-    expect(screen.queryByLabelText('Has a link')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open link' })).toBeNull()
     unmount()
-    show(row({ notes: 'x', link: 'https://example.com' }))
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TreeRow
+          row={row({ notes: 'x', link: 'https://example.com' })}
+          today={TODAY}
+          selected={false}
+          onSelect={noop}
+          onToggleCollapse={noop}
+          onToggleDone={noop}
+          onScheduleToday={noop}
+          onDoing={noop}
+          onPickDay={noop}
+        />
+      </QueryClientProvider>,
+    )
     expect(screen.getByLabelText('Has notes')).toBeTruthy()
-    expect(screen.getByLabelText('Has a link')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open link' })).toBeTruthy()
   })
 
   it('quick actions S, T, D are labelled; closed rows have none', () => {

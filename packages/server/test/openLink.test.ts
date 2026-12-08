@@ -14,9 +14,51 @@ function fakeSpawn() {
 }
 
 describe('openLink', () => {
-  it('win32 spawns explorer.exe with the link as one argument, even with &', () => {
+  it.each([
+    'https://x.example/?a=1&b=2',
+    'HTTP://x.example/',
+    'mailto:a@example.com',
+  ])('win32 opens %s with its registered handler rather than Explorer', (link) => {
     const s = fakeSpawn()
-    const link = 'https://x.example/?a=1&b=2'
+    openLink(link, 'win32', s.fn)
+    expect(s.calls).toEqual([
+      [
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          'Start-Process -FilePath $env:DAYBREAK_OPEN_LINK -ErrorAction Stop',
+        ],
+        expect.objectContaining({
+          detached: true,
+          stdio: 'ignore',
+          shell: false,
+          windowsHide: true,
+          env: expect.objectContaining({ DAYBREAK_OPEN_LINK: link }),
+        }),
+      ],
+    ])
+    expect(s.child.unref).toHaveBeenCalledOnce()
+  })
+  it('passes quotes and PowerShell expressions as data, not command text', () => {
+    const s = fakeSpawn()
+    const link = "https://x.example/?q=';$(not-a-command)&b=2"
+    openLink(link, 'win32', s.fn)
+    expect(s.calls[0]![1]).toEqual([
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      'Start-Process -FilePath $env:DAYBREAK_OPEN_LINK -ErrorAction Stop',
+    ])
+    expect(s.calls[0]![2]).toMatchObject({ env: { DAYBREAK_OPEN_LINK: link } })
+  })
+  it.each([
+    'C:\\Work files\\a&b.md',
+    'C:\\Work files',
+    '\\\\server\\share\\folder',
+  ])('win32 keeps file and folder paths in Explorer: %s', (link) => {
+    const s = fakeSpawn()
     openLink(link, 'win32', s.fn)
     expect(s.calls).toEqual([
       ['explorer.exe', [link], { detached: true, stdio: 'ignore', shell: false }],
@@ -39,6 +81,19 @@ describe('openLink', () => {
     expect(err).toHaveBeenCalledOnce()
     expect(String(err.mock.calls[0]![0])).toContain('ENOENT')
     err.mockRestore()
+  })
+  it('logs a failed Windows URL handler rather than silently ignoring its exit', () => {
+    const s = fakeSpawn()
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      openLink('https://example.com', 'win32', s.fn)
+      s.child.emit('exit', 0)
+      expect(err).not.toHaveBeenCalled()
+      s.child.emit('exit', 1)
+      expect(err).toHaveBeenCalledWith('openLink: powershell.exe exited with code 1')
+    } finally {
+      err.mockRestore()
+    }
   })
   it('rejects NUL bytes and leading dashes as invalid without spawning', () => {
     const s = fakeSpawn()
