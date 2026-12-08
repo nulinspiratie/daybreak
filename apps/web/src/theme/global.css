@@ -608,6 +608,31 @@ kbd {
   color: var(--text3);
 }
 
+.row__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text3);
+  cursor: pointer;
+}
+
+.row__link:hover {
+  background: var(--hover);
+  color: var(--accent);
+}
+
+.row__link:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .row__count {
   flex: none;
   font-size: 11px;

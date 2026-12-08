@@ -2,6 +2,7 @@ import type { DayItem } from '@daybreak/core'
 import { memo, useEffect, useRef } from 'react'
 import { RowCheckbox, type RowState } from '../tree/RowCheckbox'
 import { quickAction } from '../tree/rowControlClick'
+import { TaskLink } from '../tree/TaskLink'
 import { EditingTag, TitleEditor } from '../tree/TitleEditor'
 import type { ProjectChoice } from './projectMatch'
 
@@ -117,6 +118,9 @@ export const DayRow = memo(function DayRow({
             />
           ) : (
             <span className={titleCls.filter(Boolean).join(' ')}>{task.title}</span>
+          )}
+          {task.link !== null && task.link.trim() !== '' && (
+            <TaskLink id={task.id} link={task.link} />
           )}
         </span>
       </span>

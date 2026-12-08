@@ -155,6 +155,57 @@ afterEach(async () => {
 })
 
 describe('header', () => {
+  it('opens the clicked task link from either pane without changing selection or editing', async () => {
+    withTree = true
+    await start(
+      [
+        item('a'),
+        item('b', { link: 'https://example.com/?a=1&b=2' }),
+        item('empty', { link: '   ' }),
+      ],
+      'a',
+    )
+    const tree = within(screen.getByRole('region', { name: 'Task tree' }))
+    await tree.findByText('Title b')
+    act(() => ui().set({ treeSel: 'a' }))
+    for (const pane of [within(screen.getByRole('region', { name: 'My Day' })), tree]) {
+      const button = pane.getByRole('button', { name: 'Open link' })
+      expect(button.getAttribute('title')).toBe('https://example.com/?a=1&b=2')
+      fireEvent.pointerDown(button)
+      fireEvent.click(button, { detail: 1 })
+      fireEvent.click(button, { detail: 2 })
+      fireEvent.doubleClick(button)
+      await flush()
+      expect(ui().pane).toBe('day')
+      expect(ui().daySel).toBe('a')
+      expect(ui().treeSel).toBe('a')
+      expect(ui().editing).toBeNull()
+      expect(ui().dragging).toBe(false)
+    }
+    expect(writes()).toEqual([
+      ['POST', '/api/tasks/b/open-link', undefined],
+      ['POST', '/api/tasks/b/open-link', undefined],
+    ])
+  })
+
+  it('reports a failed link opening through the existing error toast', async () => {
+    await start([item('a', { link: 'C:\\missing' })])
+    const reply = fake().reply
+    fake().reply = async (method, path, body) => {
+      if (path === '/api/tasks/a/open-link')
+        throw new ApiError(400, 'invalid', 'Could not open link')
+      return reply(method, path, body)
+    }
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Open link' }))
+      await flush()
+      expect(toast.current()?.message).toBe('Could not open link')
+    } finally {
+      error.mockRestore()
+    }
+  })
+
   it('shows "2 of 5 done" with cancelled excluded, and the date', async () => {
     await start([
       item('a', { status: 'done' }),

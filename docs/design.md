@@ -57,6 +57,7 @@ All text meets 4.5:1 contrast, including the palest day labels. Keep it that way
 - **Rows are 26 px tall**, about 30 visible at 900 px. 22 px per nesting level, drawn with faint vertical guide lines (1 px `line` colour every 22 px).
 - Row anatomy, left to right: day column, drag handle (visible on hover), indent, chevron (if it has children), 16 px square checkbox (4 px radius), title, then on hover the quick actions with their keys (S, T, D), plus small icons if it has notes or a link. Collapsed parents show `done/total`.
 - Top-level projects are semibold.
+- A task with a link has an always-visible link button beside its title. Hovering shows the destination. Clicking opens it without selecting the row, editing the title or starting a drag; title clicks keep their usual behavior. This applies to Inbox, project inbox and project rows.
 
 ### Project inbox
 
@@ -93,6 +94,7 @@ A fixed column (about 40–52 px, right-aligned, tabular numbers, 11 px) left of
 - Del (or B) takes the selected task off today and shows "Removed '…' from My Day · Undo (Z)". The task stays in the tree. Shift+Del deletes the task itself.
 - Dragging a My Day row onto the tree also takes it off today. While it's over the tree, the tree gets a grey frame, the card's title is struck through with "Remove from My Day" in red under it, and the bar under the tree says "Remove from My Day · the task stays in the tree · Esc cancels".
 - Double-click on a title edits it. While editing an existing My Day title, `@` opens the same project list as the add field. Enter, Tab or a click picks a project, removes the `@...` text and moves the task to the end of that project's inbox immediately, without leaving edit mode. Its scheduled day, My Day order, notes and status stay unchanged. Esc closes suggestions first; another Esc saves the title and leaves editing. The move can be undone with Z after leaving edit mode. Tasks with subtasks cannot move into an inbox; a refused move shows the server's error and leaves the task in its original location.
+- Tasks with a link show the same clickable link button beside the title as in the tree.
 - Empty state: "Drag tasks in from the tree, or press T on a selected task".
 
 ### Task detail panel
@@ -101,6 +103,7 @@ From top: path, "Back to My Day · Esc", a 20 px checkbox with the title, then:
 - **Scheduled:** segmented buttons Today / Tomorrow / Pick a day… / No day (D opens the picker).
 - **Status:** segmented Open / Doing (S) / Worked on (W) / Done (Space) / Cancelled (X).
 - **Link:** monospace path or URL with an "Open" button; placeholder "Paste a file, folder or URL".
+  HTTP and HTTPS URLs open in the default browser, and mailto URLs open in the default mail app. On Windows these use the registered URL handler through PowerShell; file and folder paths open through Explorer. Other platforms use their default opener.
 - **In tree:** the path.
 - **Notes · Markdown:** rendered Markdown; placeholder "Add notes — **bold**, - lists and `code` work."
   While editing, the notes field fills the remaining panel height, with a 140 px minimum.
