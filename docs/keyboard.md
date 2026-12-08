@@ -35,7 +35,9 @@ Started 2026-11-09, after the first round of real use. Status: **built** (in the
 | Switch between tree and My Day | Ctrl+Space or M | Ctrl+Space or M | Click in the pane | built |
 | Clear the selection | Esc | Esc | | built |
 | First / last sibling | | n/a | | idea |
-| Jump to Inbox / Projects heading | | n/a | | idea |
+| Jump to Inbox / Projects heading | | n/a | | idea (the headings are rows now, so ↑ ↓, Home and Alt+↑ ↓ reach them) |
+
+The INBOX and PROJECTS headings, and the INBOX and TASKS header of each expanded top-level project, are rows in this walk: ↑ ↓, Home, End, Alt+↑ ↓ and a click all select them. ← on a project's INBOX or TASKS header selects the project; → on a top-level project selects its INBOX header.
 
 ### Skip over nested rows (Alt+↑↓)
 
@@ -83,35 +85,40 @@ Alt+←→ stay unbound: they are the browser's Back and Forward.
 | --- | --- | --- | --- | --- |
 | Move up / down one slot, children along (Logseq-style) | Mod+↑ ↓ | Mod+↑ ↓ reorders the day | Drag | built |
 | Indent / outdent | Tab / Shift+Tab | n/a | Drag left / right | built |
-| Move between Inbox and Projects | Mod+↑ ↓ across the boundary | n/a | Drag onto the Projects heading, or into an empty Inbox | built |
+| Move between Inbox and Projects | Mod+↑ ↓ across the boundary | n/a | Drag onto the Projects heading, onto the INBOX heading, or into an empty Inbox | built |
+| Move through a project's INBOX and TASKS | Mod+↑ ↓ (flat tasks, empty lists included) | n/a | Drag onto the project's INBOX or TASKS header | built 2026-12-08 |
 | Move far across the tree | | n/a | Drag | built (mouse); cut and paste is **future** |
 | Move to the top / bottom of its siblings | | | | idea |
 
 Inbox is flat: a task with subtasks can't go there. A drag shows "Can't drop here · Inbox only takes
-tasks without subtasks".
+tasks without subtasks". Tab always nests under the previous sibling's TASKS, never into a project inbox.
+On a selected header, Tab, Shift+Tab and Mod+↑ ↓ do nothing.
 
 ## Creating
 
 | Action | Tree | My Day | Mouse | Status |
 | --- | --- | --- | --- | --- |
 | New task below the selected one, same level | Enter to edit, then Enter for a sibling | n/a | "New below" button | built |
-| New task at the end of Inbox, from anywhere | I | I | "+" on the Inbox heading; the empty-Inbox line | built |
-| New task at the end of the selected task's project inbox | P | n/a | "+" on the project's INBOX label | built 2026-11-29 |
-| New task for today (goes to Inbox) | N | N | The add field; title bar "Add to My Day" | built |
-| File the new task for today in a project's inbox | N, then `@` and a few letters, Enter | same | Click a project in the `@` list | built 2026-11-29 |
+| New item at the top of a list, from its header | Enter on the selected INBOX, PROJECTS, project INBOX or project TASKS header (Esc returns to the header) | n/a | "+" on the header | built 2026-12-08 |
+| New task at the top of Inbox, from anywhere | I | I | "+" on the Inbox heading; the empty-Inbox line | built |
+| New task at the top of the selected task's project inbox | P | n/a | "+" on the project's INBOX header | built 2026-11-29 |
+| New task for today (goes to the top of Inbox) | N | N | The add field; title bar "Add to My Day" | built |
+| File the new task for today at the top of a project's inbox | N, then `@` and a few letters, Enter | same | Click a project in the `@` list | built 2026-11-29 |
 | New sibling while typing | Enter in edit mode | n/a | | built |
 | New child of the selected task | | n/a | | idea (today: create a sibling, then Tab) |
 | Quick add from anywhere in Windows | | | | phase 6; shortcut unassigned |
 
 N, I and T work in navigate mode, not while typing. N opens the My Day field; Enter saves and selects the new row in My Day. I opens an unscheduled Inbox task. T schedules the selected task without switching panes. The accent outline shows which pane has the keyboard, and each pane's footer lists its own shortcuts.
 
+Every list-level creation (Enter on a header, "+", I, P, N, `@project`) puts the new task at the **top** of its list. In My Day itself, the task is still appended to the day. On a selected header, every command that acts on a task does nothing (Space, X, S, W, T, D, B, Del, Shift+Del, Ctrl+O, O, F2, Tab, Shift+Tab, Mod+arrows, →).
+
 ## Editing text
 
 | Action | Keys | Mouse | Status |
 | --- | --- | --- | --- |
-| Start editing the title | Enter or F2 | Double-click the title | built |
+| Start editing the title | Enter or F2 (on a header, Enter adds an item and F2 does nothing) | Double-click the title | built |
 | Save and leave | Esc, or click elsewhere | | built |
-| Save and edit the previous / next row | ↑ ↓ in edit mode | | built |
+| Save and edit the previous / next row | ↑ ↓ in edit mode (headers are skipped) | | built |
 | Indent / outdent while typing | Tab / Shift+Tab | | built |
 | Move the task while typing | Mod+↑ ↓ | | built |
 | Delete an empty row and edit the one above | Backspace on an empty title | | built |

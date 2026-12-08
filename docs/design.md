@@ -49,25 +49,36 @@ All text meets 4.5:1 contrast, including the palest day labels. Keep it that way
 
 ### Tree
 
-- Header: "Tasks", a "Show completed" toggle with the count of hidden done tasks, "New below", and one fold button: "Collapse all" while any parent is open, then "Expand all" (chevrons turned round) to open every parent again. "New below" adds a sibling of the selection, or an Inbox task if nothing is selected. With the keyboard, Enter edits the selected title and a second Enter opens its new sibling.
+- Header: "Tasks", a "Show completed" toggle with the count of hidden done tasks, "New below", and one fold button: "Collapse all" while any parent is open, then "Expand all" (chevrons turned round) to open every parent again. "New below" adds a sibling of the selected task, a task at the top of the selected header's list, or a task at the top of Inbox if nothing is selected. With the keyboard, Enter edits the selected title and a second Enter opens its new sibling.
 - "Clear finished" hides tasks already done or cancelled from the tree for the current app session. Finished parents with open descendants stay visible. "Show completed" reveals cleared tasks, and clearing the tree does not affect My Day.
-- Two section headers: **INBOX** (with open count and a small "+" that adds a task to Inbox, like I) and **PROJECTS** (with count). 11 px, semibold, uppercase, 0.04em letter spacing, text2.
+- Two section headers: **INBOX** (with open count and a small "+" that adds a task at the top of Inbox, like I) and **PROJECTS** (with count and a "+" that adds a project at the top). 11 px, semibold, uppercase, 0.04em letter spacing, text2. They are rows you can select (see "Selectable headers" below).
 - An empty Inbox shows a dashed 26 px line in its place: "Inbox is empty · I or click to add a task". Clicking it adds a task. It is also the drop target for an empty Inbox: while a task that can go there is dragged over it (or over the Projects heading from below), it turns accentSoft with an accent border, says "Moves to Inbox", and shows the usual insertion line with its ring at level 1; the rows stay put.
 - Double-click on a title edits it. Double-click elsewhere on a parent row folds or unfolds it.
 - **Rows are 26 px tall**, about 30 visible at 900 px. 22 px per nesting level, drawn with faint vertical guide lines (1 px `line` colour every 22 px).
 - Row anatomy, left to right: day column, drag handle (visible on hover), indent, chevron (if it has children), 16 px square checkbox (4 px radius), title, then on hover the quick actions with their keys (S, T, D), plus small icons if it has notes or a link. Collapsed parents show `done/total`.
-- Top-level projects are semibold.
+- Top-level projects are semibold. Each top-level project after the first has 10 px of space above it, so the projects read as separate blocks.
+
+### Selectable headers
+
+*(Added 2026-12-08.)* The headers are rows of the tree, not decoration. The top-level **INBOX** and **PROJECTS** headings, and the **INBOX** and **TASKS** headers inside each expanded top-level project, can be selected with ↑ ↓, Home, End, Alt+↑ ↓ or a click. A selected header gets the same grey fill and 1 px accent ring as a task row.
+- **Enter** on a writable header opens a new item at the **top** of that list (a project, for PROJECTS). "New below" does the same. Esc drops the draft and puts the selection back on the header. Enter on a nested project's read-only INBOX header does nothing.
+- Every other task command does nothing on a selected header: Space, X, S, W, T, D, B, Del, Shift+Del, Ctrl+O, O, Tab, Shift+Tab, Mod+↑ ↓, Mod+← →, → and F2. (← on a project's INBOX or TASKS header selects the project.)
+- **Enter edits a task's title; F2 only renames** a task, and is blocked on a header. While editing a task, Enter still opens a new sibling directly below it, and ↑ ↓ skip the headers to edit the previous or next task.
+- Every list-level creation goes to the **top** of its list: Enter on a header, the "+" buttons (INBOX, PROJECTS, a project's INBOX and TASKS), I, P, "New below" with nothing selected, and My Day's `N` and `@project` (they land at the top of Inbox or of the project's inbox; in My Day itself the task still goes to the end of the day).
+- Dropping a dragged task on a writable header puts it at the top of that list while the header lights up (accentSoft fill, accent border and text). See "Project inbox" for what each header accepts.
 
 ### Project inbox
 
-*(Added 2026-11-29.)* A top-level project's inbox sits right under the project row, above its subtasks, at the subtasks' depth:
-- A label row, 22 px: "INBOX", its open count and a small "+" (10.5 px, semibold, uppercase, `text3`, aligned with the rows' chevrons). The "+" adds a task at the end of that inbox, like P. The label and the list are hidden while the inbox has no visible rows.
-- Its rows are ordinary 26 px task rows with the title in `text2`: lighter than the tree below. No children, no chevron.
-- **P** (tree pane) opens a new task at the end of the inbox of the selected task's top-level project, opening the project if it's collapsed. P does nothing in Inbox or with nothing selected. Shift doesn't change a letter, so Shift+I couldn't be used. *(Builder's call: P for project.)*
-- Enter on a project inbox row (then Enter again) adds the next one below it, as everywhere; Tab does nothing (flat).
-- Dragging: dropped over a project inbox row, a task lands in that inbox at that slot ("Level 2 · becomes a sibling of '…'", or "goes to the top of the inbox of '…'"). A task with subtasks can't go in ("Can't drop here · Inbox only takes tasks without subtasks"). For drops anywhere else, the inbox rows are skipped: a project counts as the row right above its first subtask.
-- A nested project's carried-over inbox (see spec.md §5) keeps its label and rows, without the "+", and takes no drops from elsewhere; its own tasks can still be reordered.
+*(Added 2026-11-29; always shown since 2026-12-08.)* An expanded top-level project always shows two headers right under the project row, at the subtasks' depth: **INBOX** (its flat to-dos), then **TASKS** (the breakdown, as before). Both show even when empty, with their open count (0 when empty) and a small "+" (10.5 px, semibold, uppercase, `text3`, aligned with the rows' chevrons). A new project starts expanded, so its two headers are there from the start.
+- Collapsing a top-level project hides both headers and everything under them; an empty collapsed project shows no `0/0` count. INBOX and TASKS cannot be collapsed on their own.
+- The "+" on INBOX adds a task at the top of that inbox, like P; the "+" on TASKS adds a task at the top of the project's tasks.
+- Inbox rows are ordinary 26 px task rows with the title in `text2`: lighter than the tree below. No children, no chevron.
+- **P** (tree pane) opens a new task at the top of the inbox of the selected task's (or header's) top-level project, opening the project if it's collapsed. P does nothing in Inbox or with nothing selected. Shift doesn't change a letter, so Shift+I couldn't be used. *(Builder's call: P for project.)*
+- Enter on a project inbox row (then Enter again) adds the next one below it, as everywhere; Tab does nothing (flat). Tab on a saved task always nests it under its previous sibling's TASKS, never into that sibling's inbox.
+- Dragging: dropped over a project inbox row, a task lands in that inbox at that slot ("Level 2 · becomes a sibling of '…'"). Dropped on the INBOX header, it goes to the top of the inbox, which is how a task gets into an empty one ("goes to the top of the inbox of '…'"); a task with subtasks can't go in ("Can't drop here · Inbox only takes tasks without subtasks"). Dropped on the TASKS header, a task, with or without subtasks, goes to the top of the project's tasks, even when that list is empty: this is how a task leaves the inbox for TASKS. The top-level INBOX header takes flat tasks to the top of Inbox. For drops anywhere else, the inbox rows are skipped: a project counts as the row right above its first subtask.
+- A nested project's carried-over inbox (see spec.md §5) keeps its rows and a read-only INBOX header without the "+": you can select it, but it takes no new tasks or drops from elsewhere. Its own tasks can still be reordered. A nested project has no TASKS header.
 - My Day shows a project inbox task's path as the project ("Fridge 3 readout upgrade").
+- The project's `done/total` counts its inbox too. The Markdown export lists the inbox first, as its own flat list under "Inbox:"; a nested project's inbox is an "- Inbox:" item at the top of its children.
 - The project's `done/total` counts its inbox too. The Markdown export lists the inbox first, as its own flat list under "Inbox:"; a nested project's inbox is an "- Inbox:" item at the top of its children.
 
 ### Day column
@@ -86,8 +97,8 @@ A fixed column (about 40–52 px, right-aligned, tabular numbers, 11 px) left of
 - "Clear finished" hides today's already done or cancelled rows in this pane for the current app session. It leaves progress and task history unchanged. Tasks finished later stay visible until the next clear.
 - **Rows are 44–46 px**: drag handle on hover, 18 px round checkbox, then two lines: the grey path (10.5–12 px, text3) above the title (13.5 px).
 - A Doing row gets the `doing` fill and a semibold title. A "Start" (S) action appears on hover for open items.
-- Inline add at the bottom: in navigate mode, N goes straight here from either pane, including when details are open. Enter saves the task in Inbox, scheduled today, and selects it in My Day so S can start it or Mod+↑↓ can reorder it. Esc leaves the field without adding a task.
-- **`@` files the task in a project** *(added 2026-11-29)*. Typing `@` at the start of the field or after a space opens a list above the field (below it when My Day's scroll area has too little room above, as on an empty day): the open top-level projects matching what follows the `@` (title prefix first, then a word's prefix, then letters in order, so "fr", "readout" and "f3" all find "Fridge 3 readout upgrade"; ties in tree order; at most 6). ↑↓ move, Enter or Tab (or a click) picks, Esc closes the list and keeps the text as typed. Picking removes the `@…` text and shows the project as a grey chip at the start of the field (× or Backspace at the start removes it); the placeholder says "Goes to the inbox of …, scheduled today". Enter then adds the task to the end of that project's inbox, scheduled today. The chip clears after each add. If the server refuses the add, the title and the project come back together, but only into an empty field with no project picked, so a newer capture is never mixed with it. `@` inside a word (an e-mail address) or followed by a space is plain text. `#` stays free for tags. The list says "Enter files it in the project's inbox · Esc keeps the @".
+- Inline add at the bottom: in navigate mode, N goes straight here from either pane, including when details are open. Enter saves the task at the top of Inbox, scheduled today, and selects it in My Day so S can start it or Mod+↑↓ can reorder it. Esc leaves the field without adding a task.
+- **`@` files the task in a project** *(added 2026-11-29)*. Typing `@` at the start of the field or after a space opens a list above the field (below it when My Day's scroll area has too little room above, as on an empty day): the open top-level projects matching what follows the `@` (title prefix first, then a word's prefix, then letters in order, so "fr", "readout" and "f3" all find "Fridge 3 readout upgrade"; ties in tree order; at most 6). ↑↓ move, Enter or Tab (or a click) picks, Esc closes the list and keeps the text as typed. Picking removes the `@…` text and shows the project as a grey chip at the start of the field (× or Backspace at the start removes it); the placeholder says "Goes to the inbox of …, scheduled today". Enter then adds the task to the top of that project's inbox, scheduled today. The chip clears after each add. If the server refuses the add, the title and the project come back together, but only into an empty field with no project picked, so a newer capture is never mixed with it. `@` inside a word (an e-mail address) or followed by a space is plain text. `#` stays free for tags. The list says "Enter files it in the project's inbox · Esc keeps the @".
 - Returning to the app window focuses the inline add field after checking the current day. It does not interrupt title editing, another text field, task details, a picker, dragging, a pending parent-close confirmation, or the morning review. An unfinished capture keeps its text and caret. Clicking a task or using the keyboard while the status check is pending takes precedence; leaving the window cancels the pending focus. Launching the app does not itself move focus to capture.
 - Del (or B) takes the selected task off today and shows "Removed '…' from My Day · Undo (Z)". The task stays in the tree. Shift+Del deletes the task itself.
 - Dragging a My Day row onto the tree also takes it off today. While it's over the tree, the tree gets a grey frame, the card's title is struck through with "Remove from My Day" in red under it, and the bar under the tree says "Remove from My Day · the task stays in the tree · Esc cancels".
@@ -152,6 +163,10 @@ The source row stays in the tree. My Day shows an insertion line; a dashed "Toda
 
 A task with subtasks can't go into Inbox (Inbox is flat). Dragged there, the rows stay put and the bar under the tree says "Can't drop here · Inbox only takes tasks without subtasks".
 
+### Drag onto a header
+
+Over the INBOX heading, or a project's INBOX or TASKS header, the header lights up (accentSoft fill, accent border) instead of an insertion line, and a drop puts the task at the top of that list. This reaches the places with no row to aim at: an empty project inbox, or an empty TASKS list. Inboxes take flat tasks only; TASKS takes flat or parent tasks. A project can't be dropped onto its own headers, and its INBOX and TASKS headers are left out of the list while it is dragged.
+
 ## Morning review (chosen design: running list)
 
 - Full window, same title bar with "Morning review" and a "Skip for today" link.
@@ -194,7 +209,7 @@ The bar: as good as an outliner like Logseq without touching the mouse. One lett
 
 - **Navigate mode** (default): one row is selected (grey fill, 1 px accent ring). Single letters are commands, so typing a letter never starts editing.
 - **Edit mode**: the caret is in a row's title. Letters type. Changes save on Enter, Esc, Tab or leaving the row. The row looks like a text field so the two modes are never confused: `pane` fill, a 2 px accent ring, an accent caret, and an "Editing · Esc" tag (accentSoft pill, accent text, 10.5 px) on the right where the quick actions were. The key-hint bar starts with an accent "EDITING" badge. (Option A of three in [mockups/edit-mode-options.png](mockups/edit-mode-options.png).)
-- Enter, F2 or a double-click on the title starts edit mode.
+- Enter, F2 or a double-click on the title starts edit mode. On a selected header, Enter adds a new item at the top of its list instead, and F2 does nothing.
 - The title input fills the available row width while editing; the spacer before the
   "Editing" tag keeps only its minimum width.
 
@@ -202,19 +217,20 @@ The bar: as good as an outliner like Logseq without touching the mouse. One lett
 
 | Key | Action |
 | --- | --- |
-| ↑ ↓ | Previous / next visible row, regardless of hierarchy |
-| Alt+↑ / Alt+↓ | Previous / next row at the same level or higher, skipping nested rows: up is the previous sibling, else the parent; down is the next sibling, else the row after the parent's subtree (tree; in My Day the same as ↑↓). On macOS: Option+Shift+↑↓ |
-| ← | Go to parent (tree only) |
-| → | Go to first child; on a collapsed parent, expand it first (tree only) |
+| ↑ ↓ | Previous / next visible row, regardless of hierarchy. The INBOX, PROJECTS and project INBOX and TASKS headers count as rows |
+| Alt+↑ / Alt+↓ | Previous / next row at the same level or higher, skipping nested rows: up is the previous sibling, else the parent; down is the next sibling, else the row after the parent's subtree (tree; in My Day the same as ↑↓). Headers count as rows at their own depth. On macOS: Option+Shift+↑↓ |
+| ← | Go to parent (tree only; from a project's INBOX or TASKS header, the project) |
+| → | Go to first child; on a collapsed parent, expand it first (tree only; a top-level project's first child is its INBOX header). Does nothing on a header |
 | Home / End | First / last row |
-| Mod+← / Mod+→ | Collapse / expand (tree only) |
-| Mod+↑ / Mod+↓ | Move up / down, children travel along (see "Moving with Mod+↑↓"). In My Day: reorder the day |
-| Tab / Shift+Tab | Indent / outdent (tree only; nothing in Inbox, which is flat) |
+| Mod+← / Mod+→ | Collapse / expand (tree only; not on headers) |
+| Mod+↑ / Mod+↓ | Move up / down, children travel along (see "Moving with Mod+↑↓"). In My Day: reorder the day. Does nothing on a header |
+| Tab / Shift+Tab | Indent / outdent (tree only; nothing in Inbox, which is flat, and nothing on a header). Tab nests under the previous sibling's TASKS, never its inbox |
 | Ctrl+Space or M | Jump between Tasks and My Day (keeps each pane's last selection; a pane with none, or whose selection is gone, selects its first row). Ctrl+Space works from focused buttons and links too; neither shortcut interrupts text editing |
-| Enter or F2 | Edit title |
+| Enter | Edit the task's title. On a selected writable header: add a new item at the top of its list |
+| F2 | Rename: edit the task's title (does nothing on a header) |
 | N | Focus the My Day add field from either pane |
-| I | New task at the end of Inbox, from anywhere (also the "+" on the Inbox heading) |
-| P | New task at the end of the inbox of the selected task's top-level project (tree only; also the "+" on a project's INBOX label) |
+| I | New task at the top of Inbox, from anywhere (also the "+" on the Inbox heading) |
+| P | New task at the top of the inbox of the selected task's top-level project (tree only; also the "+" on a project's INBOX header) |
 | T | Schedule today (append to the end of My Day) |
 | D | Pick a day |
 | B | Backlog: clear the scheduled day (in My Day: take it off today) |
@@ -237,7 +253,7 @@ Plain letters (T, D, B, S, W, X, N, I, M, O, Z) and Space work the same in the t
 | Key | Action |
 | --- | --- |
 | Enter | Save, create a new sibling below and edit it (type a list without stopping) |
-| ↑ / ↓ | Save and edit the previous / next row |
+| ↑ / ↓ | Save and edit the previous / next task (headers are skipped) |
 | Tab / Shift+Tab | Indent / outdent while typing |
 | Backspace on an empty title | Delete that row and edit the row above |
 | Mod+↑ / Mod+↓ | Move the task, staying in edit mode |
@@ -250,7 +266,7 @@ Logseq-style: the task (with its subtree) moves one slot at a time and keeps its
 - Normally it swaps with its previous / next sibling.
 - At the edge of its siblings it carries on into the neighbouring branch at the same depth: moving up from a first child makes it the last child of the parent's previous sibling; moving down from a last child makes it the first child of the parent's next sibling. If there's no such branch, it doesn't move.
 - Between sections: moving the first top-level project up puts it at the end of Inbox, and moving the last Inbox task down makes it the first top-level project. A task with subtasks can't go into Inbox (Inbox is flat), so it stops there.
-- Project inboxes *(2026-11-29)*: down from the end of a project's inbox makes the task the project's first subtask; up from a first subtask puts it at the end of the inbox, if the project shows one. Crossing into a neighbouring project, a flat task enters at that project's visible edge: moving down from a last child lands at the top of the next project's inbox (if it has one), moving up from the top of an inbox lands at the end of the previous project's subtasks (or of its inbox, if it has no subtasks). Up from the top of the first project's inbox goes to the end of Inbox. A task with subtasks skips inboxes. A top-level project with an inbox doesn't move up into Inbox.
+- Project inboxes *(2026-11-29, symmetric since 2026-12-08)*: every top-level project has an INBOX and a TASKS bucket, even when one is empty, and a flat task moves through them one slot at a time. Down from the end of a project's inbox makes the task the first task in TASKS; up from the first task in TASKS puts it at the end of the inbox, empty or not. Crossing into a neighbouring project, a flat task enters at that project's edge: moving down from the last task in TASKS lands at the top of the next project's inbox (even an empty one), and moving up from the top of an inbox lands at the end of the previous project's TASKS. Up from the top of the first project's inbox goes to the end of Inbox. A task with subtasks skips inboxes, and so does a nested project's carried-over inbox. A top-level project that has any tasks, its inbox included, doesn't move up into Inbox.
 - Depth changes only with Tab / Shift+Tab. Moving far away is a job for cut and paste, later ([future-ideas.md](future-ideas.md)).
 
 ### Closing a parent
