@@ -426,6 +426,20 @@ describe('following and closing', () => {
     expect(ui().treeSel).toBe('c')
   })
 
+  it('keeps the panel on its task when the selection moves onto a header, and follows the next task', async () => {
+    await start('a', {
+      projects: [node('a', [], { title: 'Alpha' }), node('b', [], { title: 'Beta' })],
+    })
+    act(() => ui().set({ treeSel: 'head:projects' }))
+    await flush()
+    expect(ui().detailId).toBe('a')
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveProperty('value', 'Alpha')
+    act(() => ui().set({ treeSel: 'b' }))
+    await flush()
+    expect(ui().detailId).toBe('b')
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveProperty('value', 'Beta')
+  })
+
   it('closes when the task is gone', async () => {
     await start('a', { projects: [node('a', [], { title: 'Alpha' })] })
     projects = []

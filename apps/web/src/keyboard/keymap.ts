@@ -15,6 +15,7 @@ export type Command =
   | 'outdent'
   | 'pane.toggle'
   | 'edit.start'
+  | 'edit.rename'
   | 'new.below'
   | 'new.today'
   | 'schedule.today'
@@ -96,7 +97,7 @@ const NAVIGATE_PLAIN: Record<string, Command> = {
   ' ': 'status.done',
   Delete: 'delete',
   Enter: 'edit.start',
-  F2: 'edit.start',
+  F2: 'edit.rename',
   Escape: 'escape',
 }
 

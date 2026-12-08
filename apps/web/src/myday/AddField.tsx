@@ -1,7 +1,7 @@
 import type { Task } from '@daybreak/core'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
-import { useMutate, useStatus } from '../api/hooks'
+import { useMutate, useStatus, useTree } from '../api/hooks'
 import { toast } from '../shell/toastStore'
 import { useUi } from '../ui/store'
 import { recorded } from '../undo/history'
@@ -21,6 +21,8 @@ export function AddField({ today }: { today: string }) {
   const current = useRef({ text, project })
   current.current = { text, project }
   const adding = useUi((s) => s.dayAdding)
+  const showCompleted = useUi((s) => s.showCompleted)
+  const { data: tree } = useTree(showCompleted ? 'all' : 'recent')
   const revision = useRef(0)
   const projects = useOpenProjects()
   const picker = useProjectPicker(text, ref, projects, (choice, next) => {
@@ -102,6 +104,11 @@ export function AddField({ today }: { today: string }) {
     if (title === '' || today === '') return
     const submitted = ++revision.current
     const into = project
+    // New tasks go to the top of the list they land in.
+    const beforeId = into
+      ? tree?.projects.find((p) => p.id === into.id)?.children.find((c) => c.section === 'inbox')
+          ?.id
+      : tree?.inbox[0]?.id
     setText('')
     setProject(null)
     // Undo deletes the new task, redo brings it back.
@@ -119,6 +126,7 @@ export function AddField({ today }: { today: string }) {
           title,
           section: 'inbox',
           ...(into && { parentId: into.id }),
+          ...(beforeId !== undefined && { beforeId }),
           scheduledOn: today,
         })
         id = task.id

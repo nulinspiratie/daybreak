@@ -106,27 +106,21 @@ function isFlat(ctx: Ctx, task: Task): boolean {
 }
 
 /**
- * Move into `parent` and expand it: as its last row (the end of its subtasks, or of its inbox
- * when it has no visible subtasks), or, when `first`, as its first row (the top of its inbox when
- * it has a visible one, else the top of its subtasks). The inbox is only used for a flat task.
+ * Move into `parent` and expand it: as the last row of its subtasks, or, when `first`, as its
+ * first row. Entering from above (`first`) a flat task goes to the top of a top-level project's
+ * inbox, even an empty one; entering from below or by indent always lands in the subtasks.
  */
 function moveInto(ctx: Ctx, task: Task, parent: Task, first = false): Task {
   const target: MoveTarget = { parentId: parent.id, section: parent.section }
-  const inbox = visibleSiblings(ctx, parent.id, 'inbox').filter((s) => s.id !== task.id)
-  const subtasks = visibleSiblings(ctx, parent.id, 'projects').filter((s) => s.id !== task.id)
-  const useInbox =
-    parent.section === 'projects' &&
-    parent.parentId === null &&
-    inbox.length > 0 &&
-    (first || subtasks.length === 0) &&
-    isFlat(ctx, task)
-  if (useInbox) {
-    target.section = 'inbox'
-    if (first) target.beforeId = inbox[0]!.id
-    else target.afterId = inbox.at(-1)!.id
-  } else if (first) {
-    const head = liveChildren(ctx, parent.id, parent.section)[0]
-    if (head) target.beforeId = head.id
+  if (first) {
+    const inbox = visibleSiblings(ctx, parent.id, 'inbox').filter((s) => s.id !== task.id)
+    if (parent.section === 'projects' && parent.parentId === null && isFlat(ctx, task)) {
+      target.section = 'inbox'
+      if (inbox.length > 0) target.beforeId = inbox[0]!.id
+    } else {
+      const head = liveChildren(ctx, parent.id, parent.section)[0]
+      if (head) target.beforeId = head.id
+    }
   }
   const moved = moveTask(ctx, task.id, target)
   expand(ctx, parent.id)
@@ -174,12 +168,11 @@ export function moveUp(ctx: Ctx, id: string): Task {
       // The first subtask, just below its project's inbox: to the end of that inbox.
       if (task.section === 'projects' && parent.parentId === null && isFlat(ctx, task)) {
         const inbox = visibleSiblings(ctx, parent.id, 'inbox')
-        if (inbox.length > 0)
-          return moveTask(ctx, id, {
-            parentId: parent.id,
-            section: 'inbox',
-            afterId: inbox.at(-1)!.id,
-          })
+        return moveTask(ctx, id, {
+          parentId: parent.id,
+          section: 'inbox',
+          ...(inbox.length > 0 && { afterId: inbox.at(-1)!.id }),
+        })
       }
       const ps = visibleSiblings(ctx, parent.parentId, parent.section, parent.id)
       const pi = ps.findIndex((s) => s.id === parent.id)

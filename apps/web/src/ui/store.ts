@@ -1,11 +1,14 @@
 import type { Section, Task } from '@daybreak/core'
 import { create } from 'zustand'
+import { parseHeaderId, swapTreeId } from '../tree/flatten'
 
 export interface Draft {
   section: Section
   parentId: string | null
   afterId?: string
   beforeId?: string
+  /** The tree selection (a header) to restore when the draft ends. */
+  returnTo?: string
 }
 
 export type ClearedTasks = ReadonlyMap<string, Task['closedAt']>
@@ -61,7 +64,7 @@ export type UiActions = Pick<UiState, Action>
 function withId(s: UiState, from: string, to: string): Partial<UiState> {
   const swap = <T extends string | null | undefined>(id: T): T | string => (id === from ? to : id)
   return {
-    treeSel: swap(s.treeSel),
+    treeSel: s.treeSel && swapTreeId(s.treeSel, from, to),
     daySel: swap(s.daySel),
     detailId: swap(s.detailId),
     editing: s.editing && { ...s.editing, id: swap(s.editing.id) },
@@ -70,6 +73,7 @@ function withId(s: UiState, from: string, to: string): Partial<UiState> {
       parentId: swap(s.draft.parentId),
       ...(s.draft.afterId !== undefined && { afterId: swap(s.draft.afterId) }),
       ...(s.draft.beforeId !== undefined && { beforeId: swap(s.draft.beforeId) }),
+      ...(s.draft.returnTo !== undefined && { returnTo: swapTreeId(s.draft.returnTo, from, to) }),
     },
     confirm: s.confirm && { ...s.confirm, id: swap(s.confirm.id) },
   }
@@ -92,8 +96,14 @@ function withoutId(s: UiState, id: string, fb: Parameters<UiState['dropId']>[1])
     const { beforeId: _before, ...rest } = draft
     draft = rest
   }
+  // A header of the refused project is gone with it.
+  if (draft?.returnTo !== undefined && parseHeaderId(draft.returnTo)?.parentId === id) {
+    const { returnTo: _return, ...rest } = draft
+    draft = rest
+  }
+  const selHeader = parseHeaderId(s.treeSel)
   return {
-    treeSel: s.treeSel === id ? anchor : s.treeSel,
+    treeSel: s.treeSel === id || selHeader?.parentId === id ? anchor : s.treeSel,
     daySel: s.daySel === id ? null : s.daySel,
     detailId: s.detailId === id ? null : s.detailId,
     editing: s.editing?.id === id ? null : s.editing,

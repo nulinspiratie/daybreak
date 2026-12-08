@@ -602,6 +602,44 @@ describe('add field', () => {
     expect(screen.queryByText('Fridge 3')).toBeNull()
   })
 
+  it('files the new task before the first task of the target inbox, so it lands on top', async () => {
+    withTree = true
+    projects = [
+      node('fr3', [node('old', [], { section: 'inbox', parentId: 'fr3' })], { title: 'Fridge 3' }),
+    ]
+    await start([item('a')], 'a')
+    const input = addField()
+    input.focus()
+    await flush()
+    await screen.findAllByText('Title a')
+    fireEvent.change(input, { target: { value: 'Plain', selectionStart: 5 } })
+    await act(async () => {
+      fireEvent.keyDown(input, { key: 'Enter' })
+    })
+    await flush()
+    fireEvent.change(input, { target: { value: 'Filed @fr', selectionStart: 9 } })
+    await screen.findByRole('listbox', { name: 'Projects' })
+    await act(async () => {
+      fireEvent.keyDown(input, { key: 'Enter' })
+    })
+    await act(async () => {
+      fireEvent.keyDown(input, { key: 'Enter' })
+    })
+    await flush()
+    expect(writes()).toEqual([
+      [
+        'POST',
+        '/api/tasks',
+        { title: 'Plain', section: 'inbox', beforeId: 'a', scheduledOn: TODAY },
+      ],
+      [
+        'POST',
+        '/api/tasks',
+        { title: 'Filed', section: 'inbox', parentId: 'fr3', beforeId: 'old', scheduledOn: TODAY },
+      ],
+    ])
+  })
+
   it('Esc closes the @ list and keeps the text; Backspace at the start drops a picked project', async () => {
     projects = [node('fr3', [], { title: 'Fridge 3' })]
     await start([item('a')], 'a')

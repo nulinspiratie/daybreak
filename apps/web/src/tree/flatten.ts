@@ -125,3 +125,177 @@ export function flatten(
 export function rowIndex(rows: FlatRow[], id: string): number {
   return rows.findIndex((r) => r.id === id)
 }
+
+export const INBOX_HEAD = 'head:inbox'
+export const PROJECTS_HEAD = 'head:projects'
+const PINBOX = 'pinbox:'
+const PTASKS = 'ptasks:'
+
+export const projectInboxHeadId = (projectId: string): string => `${PINBOX}${projectId}`
+export const projectTasksHeadId = (projectId: string): string => `${PTASKS}${projectId}`
+
+export type HeaderKind = 'inbox' | 'projects' | 'projectInbox' | 'projectTasks'
+
+export type ParsedHeader =
+  | { headerKind: 'inbox'; section: 'inbox'; parentId: null }
+  | { headerKind: 'projects'; section: 'projects'; parentId: null }
+  | { headerKind: 'projectInbox'; section: 'inbox'; parentId: string }
+  | { headerKind: 'projectTasks'; section: 'projects'; parentId: string }
+
+export function parseHeaderId(id: string | null | undefined): ParsedHeader | null {
+  if (!id) return null
+  if (id === INBOX_HEAD) return { headerKind: 'inbox', section: 'inbox', parentId: null }
+  if (id === PROJECTS_HEAD) return { headerKind: 'projects', section: 'projects', parentId: null }
+  if (id.startsWith(PINBOX) && id.length > PINBOX.length) {
+    return { headerKind: 'projectInbox', section: 'inbox', parentId: id.slice(PINBOX.length) }
+  }
+  if (id.startsWith(PTASKS) && id.length > PTASKS.length) {
+    return { headerKind: 'projectTasks', section: 'projects', parentId: id.slice(PTASKS.length) }
+  }
+  return null
+}
+
+export const isHeaderId = (id: string | null | undefined): boolean => parseHeaderId(id) !== null
+
+/** `from` becomes `to`, as do the headers of task `from`. Anything else is returned as is. */
+export function swapTreeId(id: string, from: string, to: string): string {
+  if (id === from) return to
+  if (id === projectInboxHeadId(from)) return projectInboxHeadId(to)
+  if (id === projectTasksHeadId(from)) return projectTasksHeadId(to)
+  return id
+}
+
+/** Rows with a fold: any task with children, and every real top-level project (even an empty one). */
+export function isFoldable(row: FlatRow): boolean {
+  return row.hasChildren || (row.section === 'projects' && row.depth === 0 && !row.isDraft)
+}
+
+export interface TreeHeader {
+  kind: 'header'
+  id: string
+  headerKind: HeaderKind
+  title: 'Inbox' | 'Projects' | 'Tasks'
+  section: Section
+  parentId: string | null
+  depth: number
+  count: number
+  readOnly?: boolean
+}
+
+export type TreeEntry = { kind: 'row'; id: string; depth: number; row: FlatRow } | TreeHeader
+
+const isOpenReal = (r: FlatRow): boolean => !r.isDraft && r.node.status === 'open'
+
+const asEntry = (row: FlatRow): TreeEntry => ({ kind: 'row', id: row.id, depth: row.depth, row })
+
+/**
+ * The tree as shown and walked: `flatten`'s rows with the Inbox and Projects headers, and under each
+ * expanded top-level project an INBOX and a TASKS header. A nested project's carried-over inbox
+ * gets a read-only INBOX header. `skipHeadersFor` leaves out one project's INBOX and TASKS headers
+ * (the one being dragged).
+ */
+export function buildTreeEntries(
+  rows: FlatRow[],
+  opts: { skipHeadersFor?: string | null } = {},
+): TreeEntry[] {
+  const out: TreeEntry[] = []
+  const isGlobalInbox = (r: FlatRow) => r.section === 'inbox' && r.parentId === null
+  const header = (h: Omit<TreeHeader, 'kind'>): void => {
+    out.push({ kind: 'header', ...h })
+  }
+
+  const global = rows.filter(isGlobalInbox)
+  header({
+    id: INBOX_HEAD,
+    headerKind: 'inbox',
+    title: 'Inbox',
+    section: 'inbox',
+    parentId: null,
+    depth: 0,
+    count: global.filter(isOpenReal).length,
+  })
+  for (const r of global) out.push(asEntry(r))
+
+  const rest = rows.filter((r) => !isGlobalInbox(r))
+  header({
+    id: PROJECTS_HEAD,
+    headerKind: 'projects',
+    title: 'Projects',
+    section: 'projects',
+    parentId: null,
+    depth: 0,
+    count: rest.filter((r) => !r.isDraft && r.section === 'projects' && r.parentId === null).length,
+  })
+
+  let i = 0
+  while (i < rest.length) {
+    const row = rest[i]!
+    out.push(asEntry(row))
+    i++
+    const top = row.section === 'projects' && row.parentId === null && !row.isDraft
+    let end = i
+    while (end < rest.length && rest[end]!.depth > row.depth) end++
+    if (!top || (end === i && row.node.collapsed)) continue
+    pushProject(row, rest.slice(i, end))
+    i = end
+  }
+  return out
+
+  function pushProject(project: FlatRow, sub: FlatRow[]): void {
+    const childDepth = project.depth + 1
+    const isOwnInbox = (r: FlatRow) =>
+      r.depth === childDepth && r.section === 'inbox' && r.parentId === project.id
+    const skip = opts.skipHeadersFor === project.id
+    let k = 0
+    if (!skip) {
+      header({
+        id: projectInboxHeadId(project.id),
+        headerKind: 'projectInbox',
+        title: 'Inbox',
+        section: 'inbox',
+        parentId: project.id,
+        depth: childDepth,
+        count: sub.filter((r) => isOwnInbox(r) && isOpenReal(r)).length,
+      })
+    }
+    while (k < sub.length && isOwnInbox(sub[k]!)) out.push(asEntry(sub[k++]!))
+    if (!skip) {
+      header({
+        id: projectTasksHeadId(project.id),
+        headerKind: 'projectTasks',
+        title: 'Tasks',
+        section: 'projects',
+        parentId: project.id,
+        depth: childDepth,
+        count: sub.filter(
+          (r) =>
+            r.depth === childDepth &&
+            r.section === 'projects' &&
+            r.parentId === project.id &&
+            isOpenReal(r),
+        ).length,
+      })
+    }
+    let prev: FlatRow | null = null
+    for (; k < sub.length; k++) {
+      const r = sub[k]!
+      const carried = r.section === 'inbox' && r.parentId !== null
+      if (carried && !(prev && prev.section === 'inbox' && prev.parentId === r.parentId)) {
+        header({
+          id: projectInboxHeadId(r.parentId!),
+          headerKind: 'projectInbox',
+          title: 'Inbox',
+          section: 'inbox',
+          parentId: r.parentId,
+          depth: r.depth,
+          count: sub.filter(
+            (c) => c.section === 'inbox' && c.parentId === r.parentId && isOpenReal(c),
+          ).length,
+          readOnly: true,
+        })
+      }
+      out.push(asEntry(r))
+      prev = r
+    }
+  }
+}

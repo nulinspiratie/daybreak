@@ -55,9 +55,18 @@ export interface DragState {
   day: DayAt | null
   /** A My Day row over the tree: dropping it takes it off today. */
   removing: boolean
+  /** Over the tree, for a tree task: the id of the row or header under the pointer. */
+  overTreeId: string | null
 }
 
-const IDLE: DragState = { active: null, over: null, tree: null, day: null, removing: false }
+const IDLE: DragState = {
+  active: null,
+  over: null,
+  tree: null,
+  day: null,
+  removing: false,
+  overTreeId: null,
+}
 const DragContext = createContext<DragState>(IDLE)
 export const useDrag = () => useContext(DragContext)
 
@@ -83,9 +92,10 @@ function project(env: CommandEnv, e: DragMoveEvent): DragState {
   if (overPane === 'tree') {
     // A My Day item dropped on the tree comes off today.
     if (active.pane === 'day')
-      return { active, over: 'tree', tree: null, day: null, removing: true }
+      return { active, over: 'tree', tree: null, day: null, removing: true, overTreeId: null }
     const tree = over.pane === 'tree' ? projectDrop(env.rows, active.id, over.id, e.delta.x) : null
-    return { active, over: 'tree', tree, day: null, removing: false }
+    const overTreeId = over.pane === 'tree' ? over.id : null
+    return { active, over: 'tree', tree, day: null, removing: false, overTreeId }
   }
   const ids = env.dayItems.map((i) => i.task.id)
   const overId = over.pane === 'day' ? over.id : null
@@ -105,6 +115,7 @@ function project(env: CommandEnv, e: DragMoveEvent): DragState {
     tree: null,
     day: projectDayDrop(ids, active.id, overId, side),
     removing: false,
+    overTreeId: null,
   }
 }
 
@@ -360,11 +371,21 @@ export interface DragRowProps {
   indicator?: Indicator
   /** The class while this row is the one being dragged. */
   activeClass?: string
+  /** Extra classes on the wrapper. */
+  className?: string
   children: ReactNode
 }
 
 /** A row that can be dragged and dropped onto: it moves aside as the list sorts itself. */
-export function DragRow({ pane, id, disabled, indicator, activeClass, children }: DragRowProps) {
+export function DragRow({
+  pane,
+  id,
+  disabled,
+  indicator,
+  activeClass,
+  className,
+  children,
+}: DragRowProps) {
   const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({
     id: dndId(pane, id),
     disabled,
@@ -375,7 +396,7 @@ export function DragRow({ pane, id, disabled, indicator, activeClass, children }
     if (e.target instanceof Element && e.target.closest(NO_DRAG)) return
     listeners?.onPointerDown?.(e)
   }
-  const cls = ['dragrow', isDragging && activeClass].filter(Boolean).join(' ')
+  const cls = ['dragrow', className, isDragging && activeClass].filter(Boolean).join(' ')
   return (
     <div ref={setNodeRef} role="none" style={style} className={cls} onPointerDown={onPointerDown}>
       {children}

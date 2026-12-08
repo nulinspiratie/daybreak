@@ -189,9 +189,60 @@ describe('project inbox: Mod+↑↓', () => {
 
   it('into a project with only an inbox, from below and above', async () => {
     const { ctx, ids } = await setup('projects:\n  P\n    > p1\n  Q\n    q1')
+    // Up: Q's empty inbox, then P's tasks, then P's inbox.
+    moveUp(ctx, ids.q1)
+    expect(getTask(ctx, ids.q1)).toMatchObject({ parentId: ids.Q, section: 'inbox' })
+    moveUp(ctx, ids.q1)
+    expect(getTask(ctx, ids.q1)).toMatchObject({ parentId: ids.P, section: 'projects' })
     moveUp(ctx, ids.q1)
     expect(getTask(ctx, ids.q1)).toMatchObject({ parentId: ids.P, section: 'inbox' })
     expect(outline(ctx)).toBe('projects:\n  P\n    > p1\n    > q1\n  Q\ninbox:')
+    // Down retraces it: P's tasks, Q's inbox, Q's tasks.
+    moveDown(ctx, ids.q1)
+    expect(getTask(ctx, ids.q1)).toMatchObject({ parentId: ids.P, section: 'projects' })
+    moveDown(ctx, ids.q1)
+    expect(getTask(ctx, ids.q1)).toMatchObject({ parentId: ids.Q, section: 'inbox' })
+    moveDown(ctx, ids.q1)
+    expect(getTask(ctx, ids.q1)).toMatchObject({ parentId: ids.Q, section: 'projects' })
+  })
+
+  it('up from a first subtask with an empty inbox enters the inbox, then the previous project', async () => {
+    const { ctx, ids } = await setup('projects:\n  A\n    a1\n  B\n    b1\n    b2')
+    moveUp(ctx, ids.a1)
+    expect(getTask(ctx, ids.a1)).toMatchObject({ parentId: ids.A, section: 'inbox' })
+    moveUp(ctx, ids.a1)
+    expect(getTask(ctx, ids.a1)).toMatchObject({ parentId: null, section: 'inbox' })
+    moveUp(ctx, ids.b1)
+    expect(getTask(ctx, ids.b1)).toMatchObject({ parentId: ids.B, section: 'inbox' })
+    moveUp(ctx, ids.b1)
+    expect(getTask(ctx, ids.b1)).toMatchObject({ parentId: ids.A, section: 'projects' })
+  })
+
+  it('down into a project with an empty inbox enters the inbox, then the subtasks', async () => {
+    const { ctx, ids } = await setup('projects:\n  A\n    a1\n  B\n    b1')
+    moveDown(ctx, ids.a1)
+    expect(getTask(ctx, ids.a1)).toMatchObject({ parentId: ids.B, section: 'inbox' })
+    moveDown(ctx, ids.a1)
+    expect(getTask(ctx, ids.a1)).toMatchObject({ parentId: ids.B, section: 'projects' })
+    expect(outline(ctx)).toBe('projects:\n  A\n  B\n    a1\n    b1\ninbox:')
+  })
+
+  it('a task with subtasks skips project inboxes in both directions', async () => {
+    const { ctx, ids } = await setup('projects:\n  A\n    a1\n      a1x\n  B\n    b1\n      b1x')
+    moveDown(ctx, ids.a1)
+    expect(getTask(ctx, ids.a1)).toMatchObject({ parentId: ids.B, section: 'projects' })
+    moveUp(ctx, ids.a1)
+    expect(getTask(ctx, ids.a1)).toMatchObject({ parentId: ids.A, section: 'projects' })
+    moveUp(ctx, ids.b1)
+    expect(getTask(ctx, ids.b1)).toMatchObject({ parentId: ids.A, section: 'projects' })
+  })
+
+  it('Tab on a project below a project with only an inbox lands in its tasks', async () => {
+    const { ctx, ids } = await setup('projects:\n  P\n    > p1\n  Q')
+    ctx.db.run('UPDATE tasks SET collapsed = 1 WHERE id = ?', ids.P)
+    indent(ctx, ids.Q)
+    expect(getTask(ctx, ids.Q)).toMatchObject({ parentId: ids.P, section: 'projects' })
+    expect(getTask(ctx, ids.P).collapsed).toBe(false)
   })
 
   it('up from the top of the first project inbox goes to the end of Inbox', async () => {
