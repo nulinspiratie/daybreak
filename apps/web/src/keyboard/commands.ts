@@ -909,8 +909,15 @@ export async function runCommand(cmd: Command, env: CommandEnv): Promise<void> {
     return leaveEdit(env, null) // editing a draft that is gone: nothing to save
   }
 
-  // A selected header takes creation and navigation; every command on a task does nothing there.
-  if (BLOCKED_ON_HEADER.has(cmd) && ui.pane === 'tree' && isHeaderId(ui.treeSel)) return
+  // A selected header takes creation and navigation; every command on a task does nothing there,
+  // except the ones that act on the task the open detail panel shows (R35).
+  if (
+    BLOCKED_ON_HEADER.has(cmd) &&
+    ui.pane === 'tree' &&
+    isHeaderId(ui.treeSel) &&
+    !(ON_DETAIL.has(cmd) && detailTarget(env))
+  )
+    return
 
   switch (cmd) {
     case 'nav.up':

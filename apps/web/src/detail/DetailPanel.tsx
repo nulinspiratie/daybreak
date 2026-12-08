@@ -5,7 +5,7 @@ import { useDay, useStatus, useTree } from '../api/hooks'
 import { type CommandEnv, type DetailStatus, pickDay, setDetailStatus } from '../keyboard/commands'
 import { reportWriteError, useCommandEnv } from '../keyboard/useKeyboard'
 import { PATH_SEPARATOR } from '../myday/DayRow'
-import { DRAFT_ID } from '../tree/flatten'
+import { DRAFT_ID, isHeaderId } from '../tree/flatten'
 import { CheckMark, RowCheckbox, type RowState } from '../tree/RowCheckbox'
 import { useUi } from '../ui/store'
 import { Markdown } from './Markdown'
@@ -443,12 +443,17 @@ export function DetailPanel() {
   const day = useDay(today)
 
   // It follows the tree selection (↑↓, clicks). A task hidden under a collapsed parent keeps the
-  // panel until the selection next changes.
+  // panel until the selection next changes. A header is not a task: the panel stays on its task.
   const previous = useRef(treeSel)
   useEffect(() => {
     if (previous.current === treeSel) return
     previous.current = treeSel
-    if (useUi.getState().detailId !== null && treeSel !== null && treeSel !== DRAFT_ID)
+    if (
+      useUi.getState().detailId !== null &&
+      treeSel !== null &&
+      treeSel !== DRAFT_ID &&
+      !isHeaderId(treeSel)
+    )
       setUi({ detailId: treeSel })
   }, [treeSel, setUi])
 

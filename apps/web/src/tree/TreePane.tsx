@@ -245,8 +245,9 @@ export function TreePane() {
   const intoEmptyInbox =
     dragged !== null &&
     drag.over === 'tree' &&
-    drag.overTreeId === INBOX_EMPTY &&
-    drag.tree !== null &&
+    drag.tree?.section === 'inbox' &&
+    drag.tree.parentId === null &&
+    drag.overTreeId !== INBOX_HEAD &&
     projectsAt === 0
   const stayPut = (dragged !== null && drag.over === 'tree' && !drag.tree) || intoEmptyInbox
   // Over Inbox, a project's INBOX or TASKS: the header is lit instead of a line at the row's slot.

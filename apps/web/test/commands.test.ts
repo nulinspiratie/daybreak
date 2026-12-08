@@ -1013,6 +1013,31 @@ describe('selectable headers', () => {
     expect(calls).toEqual([])
   })
 
+  it('keeps ON_DETAIL commands acting on the shown task while a header is selected; the rest stay blocked', async () => {
+    fake.reply = () => ({ changedIds: [], deletedIds: [] })
+    const shown = node('t2')
+    select('ptasks:p')
+    ui().set({ detailId: 't2' })
+    const detail = { ui: ui(), detailTask: shown, rows: rows() }
+    for (const cmd of ['status.done', 'schedule.today'] as const) {
+      calls.length = 0
+      await run(cmd, { rows: rows(), ui: ui(), detailTask: shown })
+      expect(calls.length, cmd).toBeGreaterThan(0)
+      expect(JSON.stringify(calls), cmd).toContain('t2')
+    }
+    calls.length = 0
+    for (const cmd of ['indent', 'move.down', 'edit.rename', 'detail.open'] as const) {
+      await run(cmd, detail)
+    }
+    expect(calls).toEqual([])
+    expect(ui()).toMatchObject({ treeSel: 'ptasks:p', detailId: 't2', editing: null, picker: null })
+
+    ui().set({ detailId: null })
+    for (const cmd of ['status.done', 'schedule.today', 'delete', 'indent', 'move.down'] as const)
+      await run(cmd, { rows: rows(), ui: ui(), detailTask: shown })
+    expect(calls).toEqual([])
+  })
+
   it('blocks every other command on a selected header', async () => {
     fake.reply = () => ({ changedIds: [], deletedIds: [] })
     const blocked = [
