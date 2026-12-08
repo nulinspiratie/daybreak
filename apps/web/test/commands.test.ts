@@ -374,20 +374,29 @@ describe('moves', () => {
 })
 
 describe('navigation', () => {
-  it('nav.up/down walk visible rows; with no selection they pick the first row', async () => {
+  it('nav.up/down walk visible rows and headers; with no selection they pick the first entry', async () => {
+    await run('nav.down')
+    expect(ui().treeSel).toBe('head:inbox')
     await run('nav.down')
     expect(ui().treeSel).toBe('i1')
+    await run('nav.down')
+    expect(ui().treeSel).toBe('head:projects')
     await run('nav.down')
     expect(ui().treeSel).toBe('p1')
-    await run('nav.up')
-    await run('nav.up')
-    expect(ui().treeSel).toBe('i1')
-    await run('nav.last')
-    expect(ui().treeSel).toBe('p3')
     await run('nav.down')
-    expect(ui().treeSel).toBe('p3')
+    expect(ui().treeSel).toBe('pinbox:p1')
+    await run('nav.down')
+    expect(ui().treeSel).toBe('ptasks:p1')
+    await run('nav.up')
+    await run('nav.up')
+    await run('nav.up')
+    expect(ui().treeSel).toBe('head:projects')
+    await run('nav.last')
+    expect(ui().treeSel).toBe('ptasks:p3')
+    await run('nav.down')
+    expect(ui().treeSel).toBe('ptasks:p3')
     await run('nav.first')
-    expect(ui().treeSel).toBe('i1')
+    expect(ui().treeSel).toBe('head:inbox')
   })
 
   it('nav.parent selects the parent', async () => {
@@ -396,11 +405,33 @@ describe('navigation', () => {
     expect(ui().treeSel).toBe('m2')
   })
 
+  it("nav.parent on a project's INBOX or TASKS header selects the project; on a top header it does nothing", async () => {
+    select('pinbox:p1')
+    await run('nav.parent')
+    expect(ui().treeSel).toBe('p1')
+    select('ptasks:p3')
+    await run('nav.parent')
+    expect(ui().treeSel).toBe('p3')
+    select('head:projects')
+    await run('nav.parent')
+    expect(ui().treeSel).toBe('head:projects')
+  })
+
+  it('nav.parent on a project task selects the project, not the header', async () => {
+    const v = headersView()
+    select('x1')
+    await run('nav.parent', { rows: flatten(v) })
+    expect(ui().treeSel).toBe('p')
+    select('t2')
+    await run('nav.parent', { rows: flatten(v) })
+    expect(ui().treeSel).toBe('p')
+  })
+
   it('nav.child on a collapsed parent expands it, then selects the first child', async () => {
     select('p2')
     await run('nav.child')
     expect(calls).toEqual([['PATCH', '/api/tasks/p2', { collapsed: false }]])
-    expect(ui().treeSel).toBe('k1')
+    expect(ui().treeSel).toBe('pinbox:p2')
   })
 
   it('nav.child on an open parent just selects the first child; on a leaf it does nothing', async () => {
@@ -410,6 +441,16 @@ describe('navigation', () => {
     await run('nav.child')
     expect(ui().treeSel).toBe('c1')
     expect(calls).toEqual([])
+  })
+
+  it('nav.child, Mod+← and Mod+→ work on a top-level project with no tasks', async () => {
+    select('p3')
+    await run('nav.child')
+    expect(ui().treeSel).toBe('pinbox:p3')
+    select('p3')
+    await run('fold.collapse')
+    await run('fold.expand')
+    expect(calls).toEqual([['PATCH', '/api/tasks/p3', { collapsed: true }]])
   })
 
   it('fold.collapse and fold.expand patch collapsed only when it changes', async () => {
@@ -439,7 +480,7 @@ describe('navigation', () => {
     expect(ui()).toMatchObject({ pane: 'day', daySel: DAY[0]!.task.id })
     ui().set({ pane: 'day', treeSel: null })
     await run('pane.toggle')
-    expect(ui()).toMatchObject({ pane: 'tree', treeSel: flatten(view())[0]!.id })
+    expect(ui()).toMatchObject({ pane: 'tree', treeSel: 'head:inbox' })
     ui().set({ pane: 'tree', daySel: null })
     await run('pane.toggle', { dayItems: [] })
     expect(ui()).toMatchObject({ pane: 'day', daySel: null })
@@ -812,34 +853,54 @@ describe('undo history (Z)', () => {
 })
 
 describe('I: new task in Inbox', () => {
-  it('opens a draft at the end of Inbox whatever is selected, also from My Day', async () => {
+  it('opens a draft at the top of Inbox whatever is selected, also from My Day', async () => {
+    const top = { section: 'inbox', parentId: null, beforeId: 'i1', returnTo: 'head:inbox' }
     select('k1')
     await run('new.inbox')
-    expect(ui().draft).toEqual({ section: 'inbox', parentId: null })
+    expect(ui().draft).toEqual(top)
     expect(ui().editing?.id).toBe('draft')
     ui().set({ draft: null, editing: null })
     select('d1', 'day')
     await run('new.inbox')
-    expect(ui()).toMatchObject({ pane: 'tree', draft: { section: 'inbox', parentId: null } })
+    expect(ui()).toMatchObject({ pane: 'tree', draft: top })
+  })
+
+  it('leaves out beforeId when Inbox is empty', async () => {
+    const rows = flatten({ ...view(), inbox: [] })
+    await run('new.inbox', { rows })
+    expect(ui().draft).toEqual({ section: 'inbox', parentId: null, returnTo: 'head:inbox' })
   })
 })
 
 describe('P: new task in the project inbox', () => {
-  it("opens a draft at the end of the selected task's top-level project inbox", async () => {
-    select('c3')
-    await run('new.projectInbox')
-    expect(ui().draft).toEqual({ section: 'inbox', parentId: 'p1' })
+  it("opens a draft at the top of the selected task's top-level project inbox", async () => {
+    const rows = flatten(headersView())
+    select('t2')
+    await run('new.projectInbox', { rows })
+    expect(ui().draft).toEqual({
+      section: 'inbox',
+      parentId: 'p',
+      beforeId: 'x1',
+      returnTo: 'pinbox:p',
+    })
     expect(ui().editing?.id).toBe('draft')
     ui().set({ draft: null, editing: null })
     select('p3')
     await run('new.projectInbox')
-    expect(ui().draft).toEqual({ section: 'inbox', parentId: 'p3' })
+    expect(ui().draft).toEqual({ section: 'inbox', parentId: 'p3', returnTo: 'pinbox:p3' })
+  })
+
+  it('works from a project header too', async () => {
+    const rows = flatten(headersView())
+    select('ptasks:p')
+    await run('new.projectInbox', { rows })
+    expect(ui().draft).toMatchObject({ parentId: 'p', beforeId: 'x1', returnTo: 'pinbox:p' })
   })
 
   it('opens a collapsed project to show the draft', async () => {
     select('p2')
     await run('new.projectInbox')
-    expect(ui().draft).toEqual({ section: 'inbox', parentId: 'p2' })
+    expect(ui().draft).toEqual({ section: 'inbox', parentId: 'p2', returnTo: 'pinbox:p2' })
     expect(calls).toContainEqual(['PATCH', '/api/tasks/p2', { collapsed: false }])
   })
 
@@ -850,7 +911,145 @@ describe('P: new task in the project inbox', () => {
     await run('new.projectInbox')
     select('d1', 'day')
     await run('new.projectInbox')
+    select('head:inbox')
+    await run('new.projectInbox')
     expect(ui().draft).toBeNull()
+  })
+})
+
+// Inbox: i1, i2. Projects: p (inbox x1, x2; tasks t1, t2), q (empty), r (n (carried inbox z)).
+function headersView(): TreeView {
+  const inb = (id: string, parentId: string | null) => node(id, [], { section: 'inbox', parentId })
+  return {
+    today: TODAY,
+    inbox: [inb('i1', null), inb('i2', null)],
+    projects: [
+      node('p', [inb('x1', 'p'), inb('x2', 'p'), node('t1'), node('t2')]),
+      node('q'),
+      node('r', [node('n', [inb('z', 'n')])]),
+    ],
+    hiddenCompletedCount: 0,
+  }
+}
+
+describe('selectable headers', () => {
+  const rows = () => flatten(headersView())
+
+  it('Enter on a header opens a draft at the top of its list, and Esc returns to the header', async () => {
+    const cases: [string, object][] = [
+      ['head:inbox', { section: 'inbox', parentId: null, beforeId: 'i1' }],
+      ['head:projects', { section: 'projects', parentId: null, beforeId: 'p' }],
+      ['pinbox:p', { section: 'inbox', parentId: 'p', beforeId: 'x1' }],
+      ['ptasks:p', { section: 'projects', parentId: 'p', beforeId: 't1' }],
+      ['pinbox:q', { section: 'inbox', parentId: 'q' }],
+      ['ptasks:q', { section: 'projects', parentId: 'q' }],
+    ]
+    for (const [header, draft] of cases) {
+      ui().set({ draft: null, editing: null })
+      select(header)
+      await run('edit.start', { rows: rows() })
+      expect(ui().draft).toEqual({ ...draft, returnTo: header })
+      expect(ui().editing?.id).toBe('draft')
+      expect(ui().treeSel).toBe('draft')
+      await run('edit.exit', { rows: rows(), ui: ui() })
+      expect(ui()).toMatchObject({ draft: null, editing: null, treeSel: header })
+    }
+    expect(calls).toEqual([])
+  })
+
+  it('Enter on an empty draft from a header also returns to the header', async () => {
+    select('ptasks:p')
+    await run('edit.start', { rows: rows() })
+    await run('edit.commitNew', { rows: rows(), ui: ui() })
+    expect(ui()).toMatchObject({ draft: null, editing: null, treeSel: 'ptasks:p' })
+  })
+
+  it('new.below on a header opens the same top-of-list draft; with no selection, the top of Inbox', async () => {
+    select('pinbox:p')
+    await run('new.below', { rows: rows() })
+    expect(ui().draft).toEqual({
+      section: 'inbox',
+      parentId: 'p',
+      beforeId: 'x1',
+      returnTo: 'pinbox:p',
+    })
+    ui().set({ draft: null, editing: null })
+    select(null)
+    await run('new.below', { rows: rows() })
+    expect(ui().draft).toEqual({
+      section: 'inbox',
+      parentId: null,
+      beforeId: 'i1',
+      returnTo: 'head:inbox',
+    })
+  })
+
+  it('new.below on a task still opens a sibling directly below it', async () => {
+    select('t1')
+    await run('new.below', { rows: rows() })
+    expect(ui().draft).toEqual({ section: 'projects', parentId: 'p', afterId: 't1' })
+  })
+
+  it('Enter while editing a task still creates a sibling below it', async () => {
+    select('t1')
+    await run('edit.start', { rows: rows() })
+    await run('edit.commitNew', { rows: rows(), ui: ui() })
+    expect(ui().draft).toEqual({ section: 'projects', parentId: 'p', afterId: 't1' })
+  })
+
+  it('↑ and ↓ while editing a task skip the headers', async () => {
+    select('t1')
+    await run('edit.start', { rows: rows() })
+    await run('edit.prev', { rows: rows(), ui: ui() })
+    expect(ui().editing?.id).toBe('x2')
+    await run('edit.next', { rows: rows(), ui: ui() })
+    expect(ui().editing?.id).toBe('t1')
+  })
+
+  it('does nothing on a read-only carried-over inbox header', async () => {
+    select('pinbox:n')
+    for (const cmd of ['edit.start', 'new.below'] as const) await run(cmd, { rows: rows() })
+    expect(ui()).toMatchObject({ draft: null, editing: null, treeSel: 'pinbox:n' })
+    expect(calls).toEqual([])
+  })
+
+  it('blocks every other command on a selected header', async () => {
+    fake.reply = () => ({ changedIds: [], deletedIds: [] })
+    const blocked = [
+      'status.done',
+      'status.cancel',
+      'mark.doing',
+      'mark.worked',
+      'schedule.today',
+      'schedule.pick',
+      'schedule.backlog',
+      'delete',
+      'delete.task',
+      'detail.open',
+      'link.open',
+      'move.up',
+      'move.down',
+      'indent',
+      'outdent',
+      'fold.collapse',
+      'fold.expand',
+      'nav.child',
+      'edit.rename',
+    ] as const
+    for (const header of ['head:inbox', 'head:projects', 'pinbox:p', 'ptasks:p', 'pinbox:n']) {
+      for (const cmd of blocked) {
+        select(header)
+        await run(cmd, { rows: rows() })
+        expect(ui()).toMatchObject({
+          treeSel: header,
+          draft: null,
+          editing: null,
+          picker: null,
+          detailId: null,
+        })
+      }
+    }
+    expect(calls).toEqual([])
   })
 })
 
@@ -915,18 +1114,21 @@ describe('redo', () => {
 })
 
 describe('Ctrl+Shift+↑↓: skip over nested rows', () => {
-  // Rows: i1 | p1 (m2 (c1..c4), c5), p2 (collapsed), p3
-  it('up goes to the previous sibling, past its subtree, else to the parent', async () => {
+  // Entries: head:inbox, i1 | head:projects, p1 (pinbox:p1, ptasks:p1, m2 (c1..c4), c5), p2 (collapsed), p3 (pinbox:p3, ptasks:p3)
+  it('up goes to the previous entry at the same level, past its subtree, else to the parent', async () => {
     select('c5')
     await run('nav.upLevel')
     expect(ui().treeSel).toBe('m2')
     await run('nav.upLevel')
+    expect(ui().treeSel).toBe('ptasks:p1')
+    await run('nav.upLevel')
+    await run('nav.upLevel')
     expect(ui().treeSel).toBe('p1')
     await run('nav.upLevel')
-    expect(ui().treeSel).toBe('i1') // the row above at the top level, across the sections
+    expect(ui().treeSel).toBe('head:projects')
   })
 
-  it('down goes to the next sibling, else the row after the parent’s subtree', async () => {
+  it('down goes to the next entry at the same level, else the row after the parent’s subtree', async () => {
     select('m2')
     await run('nav.downLevel')
     expect(ui().treeSel).toBe('c5')
@@ -938,6 +1140,12 @@ describe('Ctrl+Shift+↑↓: skip over nested rows', () => {
     select('p3')
     await run('nav.downLevel')
     expect(ui().treeSel).toBe('p3') // nothing below: stays
+  })
+
+  it('down from a project skips its headers and tasks, landing on the next project', async () => {
+    select('p1')
+    await run('nav.downLevel')
+    expect(ui().treeSel).toBe('p2')
   })
 
   it('in My Day it is plain ↑↓', async () => {

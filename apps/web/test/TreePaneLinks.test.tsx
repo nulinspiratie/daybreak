@@ -98,14 +98,19 @@ describe('project inbox in the tree', () => {
     expect(document.querySelectorAll('.tree__pinbox')).toHaveLength(1)
   })
 
-  it("the label's + opens a draft at the end of that project's inbox", async () => {
+  it("the label's + opens a draft at the top of that project's inbox", async () => {
     tree.projects[0] = { ...tree.projects[0]!, collapsed: false }
     await start()
     fireEvent.click(screen.getByRole('button', { name: "Add to this project's inbox (P)" }))
-    expect(ui().draft).toEqual({ section: 'inbox', parentId: 'fr' })
+    expect(ui().draft).toEqual({
+      section: 'inbox',
+      parentId: 'fr',
+      beforeId: 'lx',
+      returnTo: 'pinbox:fr',
+    })
     const rows = screen.getAllByRole('treeitem')
     const at = rows.findIndex((r) => r.getAttribute('aria-label') === 'New task')
-    expect(rows[at - 1]!.textContent).toContain('Book cooldown')
+    expect(rows[at + 1]!.textContent).toContain('Message X')
   })
 
   it("a nested project's carried-over inbox has no + (it takes no new tasks)", async () => {

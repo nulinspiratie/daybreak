@@ -2,7 +2,19 @@ import type { DayItem, DayView, ISODate, Mark, MoveTarget, Task } from '@daybrea
 import { ApiError, type api } from '../api/client'
 import type { useMutate } from '../api/hooks'
 import type { ToastApi } from '../shell/toastStore'
-import { blankNode, DRAFT_ID, type FlatRow } from '../tree/flatten'
+import {
+  blankNode,
+  buildTreeEntries,
+  DRAFT_ID,
+  type FlatRow,
+  INBOX_HEAD,
+  isFoldable,
+  isHeaderId,
+  parseHeaderId,
+  projectInboxHeadId,
+  type TreeEntry,
+  type TreeHeader,
+} from '../tree/flatten'
 import {
   failPendingId,
   liveId,
@@ -62,8 +74,11 @@ interface Target {
 // The draft row only exists in edit mode; navigate-mode commands skip it.
 const treeRows = (env: CommandEnv) => env.rows.filter((r) => !r.isDraft)
 
+/** What navigate mode walks in the tree: the rows plus the selectable headers. */
+const treeEntries = (env: CommandEnv): TreeEntry[] => buildTreeEntries(treeRows(env))
+
 function paneIdsFor(env: CommandEnv, pane: 'tree' | 'day'): string[] {
-  return pane === 'tree' ? treeRows(env).map((r) => r.id) : env.dayItems.map((i) => i.task.id)
+  return pane === 'tree' ? treeEntries(env).map((e) => e.id) : env.dayItems.map((i) => i.task.id)
 }
 
 const paneIds = (env: CommandEnv) => paneIdsFor(env, env.ui.pane)
@@ -312,17 +327,17 @@ function navigateLevel(env: CommandEnv, dir: 'up' | 'down'): void {
     navigate(env, dir === 'up' ? 'nav.up' : 'nav.down')
     return
   }
-  const rows = treeRows(env)
-  const i = rows.findIndex((r) => r.id === env.ui.treeSel)
+  const entries = treeEntries(env)
+  const i = entries.findIndex((e) => e.id === env.ui.treeSel)
   if (i < 0) {
     navigate(env, 'nav.first')
     return
   }
-  const depth = rows[i]!.depth
+  const depth = entries[i]!.depth
   const step = dir === 'up' ? -1 : 1
   let j = i + step
-  while (j >= 0 && j < rows.length && rows[j]!.depth > depth) j += step
-  if (rows[j]) select(env, rows[j]!.id)
+  while (j >= 0 && j < entries.length && entries[j]!.depth > depth) j += step
+  if (entries[j]) select(env, entries[j]!.id)
 }
 
 /** The day picker's choice: schedule at the end of that day, or take the task off its day (null). Picking the current day does nothing, like T. */
@@ -623,8 +638,8 @@ function leaveEdit(env: CommandEnv, selected: string | null): void {
   env.ui.set({ draft: null, editing: null, treeSel: selected })
 }
 
-/** Where the selection goes when a draft is dropped: the task it was opened after, else its parent. */
-const draftAnchor = (d: Draft) => d.afterId ?? d.parentId ?? null
+/** Where the selection goes when a draft is dropped: the header it was opened from, else the task it was opened after, else its parent. */
+const draftAnchor = (d: Draft) => d.returnTo ?? d.afterId ?? d.parentId ?? null
 
 /**
  * PATCHes the title only if it changed. An emptied title reverts instead: the server rejects an
@@ -689,16 +704,62 @@ function createDraft(
   return { id, done }
 }
 
-/** The top-level project the tree row `id` is in (itself, if it is one); none for Inbox. */
+/** The top-level project the tree row (or INBOX / TASKS header) `id` is in (itself, if it is one); none for Inbox. */
 function topProject(env: CommandEnv, id: string | null): FlatRow | undefined {
   const rows = env.rows
-  let row = id === null ? undefined : rows.find((r) => r.id === id)
+  const start = parseHeaderId(id)?.parentId ?? id
+  let row = start === null ? undefined : rows.find((r) => r.id === start)
   while (row?.parentId) {
     const parentId: string = row.parentId
     row = rows.find((r) => r.id === parentId)
   }
   return row?.section === 'projects' ? row : undefined
 }
+
+type BucketHeader = Pick<TreeHeader, 'id' | 'section' | 'parentId'>
+
+/** The first task of the list a header heads, whether or not a collapsed project shows it. */
+function firstInBucket(env: CommandEnv, h: BucketHeader): string | undefined {
+  const rows = treeRows(env)
+  if (h.parentId === null) {
+    return rows.find((r) => r.parentId === null && r.section === h.section)?.id
+  }
+  const project = rows.find((r) => r.id === h.parentId)
+  return project?.node.children.find((c) => c.section === h.section)?.id
+}
+
+/** Opens a draft at the top of the list under `header`; Esc returns the selection to the header. */
+function openBucketDraft(env: CommandEnv, header: BucketHeader): void {
+  const beforeId = firstInBucket(env, header)
+  openDraft(env, {
+    section: header.section,
+    parentId: header.parentId,
+    ...(beforeId !== undefined && { beforeId }),
+    returnTo: header.id,
+  })
+}
+
+/** The selected tree header, if one is selected. */
+function selectedHeader(env: CommandEnv): TreeHeader | undefined {
+  const { ui } = env
+  if (ui.pane !== 'tree' || !isHeaderId(ui.treeSel)) return undefined
+  const found = treeEntries(env).find((e) => e.id === ui.treeSel)
+  return found?.kind === 'header' ? found : undefined
+}
+
+/** Commands that do nothing on a selected header: they act on a task, and a header is not one. */
+const BLOCKED_ON_HEADER: ReadonlySet<Command> = new Set<Command>([
+  ...ON_DETAIL,
+  'edit.rename',
+  'detail.open',
+  'move.up',
+  'move.down',
+  'indent',
+  'outdent',
+  'fold.collapse',
+  'fold.expand',
+  'nav.child',
+])
 
 /** The row just above `rows[i]` at its depth and under the same parent, if any. */
 function previousSibling(rows: FlatRow[], i: number): FlatRow | undefined {
@@ -848,6 +909,9 @@ export async function runCommand(cmd: Command, env: CommandEnv): Promise<void> {
     return leaveEdit(env, null) // editing a draft that is gone: nothing to save
   }
 
+  // A selected header takes creation and navigation; every command on a task does nothing there.
+  if (BLOCKED_ON_HEADER.has(cmd) && ui.pane === 'tree' && isHeaderId(ui.treeSel)) return
+
   switch (cmd) {
     case 'nav.up':
     case 'nav.down':
@@ -890,30 +954,50 @@ export async function runCommand(cmd: Command, env: CommandEnv): Promise<void> {
     case 'new.today':
       return ui.focusDayAdd()
     case 'new.inbox':
-      // I: a new task at the end of Inbox, from anywhere, so an empty Inbox is always one key away.
+      // I: a new task at the top of Inbox, from anywhere, so an empty Inbox is always one key away.
       if (ui.detailId !== null) ui.set({ detailId: null })
       ui.set({ pane: 'tree' })
-      return openDraft(env, { section: 'inbox', parentId: null })
+      return openBucketDraft(env, { id: INBOX_HEAD, section: 'inbox', parentId: null })
     case 'new.projectInbox': {
-      // P: a new task at the end of the inbox of the selected task's top-level project.
+      // P: a new task at the top of the inbox of the selected task's top-level project.
       if (ui.pane !== 'tree') return
       const project = topProject(env, ui.treeSel)
       if (!project) return
-      openDraft(env, { section: 'inbox', parentId: project.id })
+      openBucketDraft(env, {
+        id: projectInboxHeadId(project.id),
+        section: 'inbox',
+        parentId: project.id,
+      })
       if (!project.node.collapsed) return
       env.cache.update(project.id, { collapsed: false })
       await mutate(() => api.send('PATCH', taskPath(project.id), { collapsed: false }))
       return
     }
     case 'new.below': {
-      // After the selected task's subtree at its level; with no selection, at the end of Inbox.
+      // After the selected task's subtree at its level; on a header, at the top of its list;
+      // with no selection, at the top of Inbox.
+      const header = selectedHeader(env)
+      if (header) return header.readOnly ? undefined : openBucketDraft(env, header)
       const row = target(env)?.row
-      return openDraft(
-        env,
-        row
-          ? { section: row.section, parentId: row.parentId, afterId: row.id }
-          : { section: 'inbox', parentId: null },
-      )
+      if (row)
+        return openDraft(env, { section: row.section, parentId: row.parentId, afterId: row.id })
+      return openBucketDraft(env, { id: INBOX_HEAD, section: 'inbox', parentId: null })
+    }
+    case 'nav.parent': {
+      const header = selectedHeader(env)
+      if (!header) break
+      if (header.parentId !== null && treeEntries(env).some((e) => e.id === header.parentId))
+        select(env, header.parentId)
+      return
+    }
+    case 'edit.start': {
+      // Enter on a header adds a task at the top of its list; on a task it edits the title.
+      if (ui.pane === 'tree' && isHeaderId(ui.treeSel)) {
+        const header = selectedHeader(env)
+        if (header && !header.readOnly) openBucketDraft(env, header)
+        return
+      }
+      break
     }
     case 'edit.commitNew':
     case 'edit.prev':
@@ -929,21 +1013,24 @@ export async function runCommand(cmd: Command, env: CommandEnv): Promise<void> {
 
   switch (cmd) {
     case 'edit.start':
+    case 'edit.rename':
       if (row) return editRow(env, row)
       if (ui.pane === 'day')
         ui.set({ editing: { id: t.id, initial: t.task.title, text: t.task.title } })
       return
     case 'nav.parent':
-      if (row?.parentId && treeRows(env).some((r) => r.id === row.parentId))
+      if (row?.parentId && treeEntries(env).some((e) => e.id === row.parentId))
         select(env, row.parentId)
       return
     case 'nav.child': {
-      const first = row?.hasChildren ? row.node.children[0] : undefined
-      if (!row || !first) return
+      if (!row || !isFoldable(row)) return
+      const top = row.section === 'projects' && row.depth === 0
+      const first = top ? projectInboxHeadId(row.id) : row.node.children[0]?.id
+      if (first === undefined) return
       const expanding = row.node.collapsed
         ? mutate(() => api.send('PATCH', taskPath(t.id), { collapsed: false }))
         : null
-      select(env, first.id)
+      select(env, first)
       await expanding
       return
     }
@@ -954,7 +1041,7 @@ export async function runCommand(cmd: Command, env: CommandEnv): Promise<void> {
       if (collapsed && ui.revealed.has(t.id)) {
         return ui.set({ revealed: new Set([...ui.revealed].filter((x) => x !== t.id)) })
       }
-      if (!row?.hasChildren || row.node.collapsed === collapsed) return
+      if (!row || !isFoldable(row) || row.node.collapsed === collapsed) return
       await mutate(() => api.send('PATCH', taskPath(t.id), { collapsed }))
       return
     }

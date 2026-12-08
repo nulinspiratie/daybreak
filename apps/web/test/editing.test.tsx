@@ -480,17 +480,18 @@ describe('drafts', () => {
     expect(screen.getByText('line one line two three')).toBeTruthy()
   })
 
-  it('I and New below with nothing selected open a draft at the end of Inbox', async () => {
+  it('I and New below with nothing selected open a draft at the top of Inbox', async () => {
+    const top = { section: 'inbox', parentId: null, beforeId: 'i1', returnTo: 'head:inbox' }
     await start(null)
     await press('i')
-    expect(ui().draft).toEqual({ section: 'inbox', parentId: null })
+    expect(ui().draft).toEqual(top)
     await press('Escape')
     newBelow()
-    expect(ui().draft).toEqual({ section: 'inbox', parentId: null })
+    expect(ui().draft).toEqual(top)
     await type('from the button')
     await press('Escape')
     await settle()
-    expect(titlesUnder(null, 'inbox')).toEqual(['Inbox one', 'from the button'])
+    expect(titlesUnder(null, 'inbox')).toEqual(['from the button', 'Inbox one'])
   })
 })
 

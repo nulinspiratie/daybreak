@@ -121,7 +121,7 @@ const NAV: Row[] = [
   },
   { name: 'Z', ev: () => key('z'), mode: 'navigate', pane: 'both', want: 'undo' },
   { name: 'Enter', ev: () => key('Enter'), mode: 'navigate', pane: 'both', want: 'edit.start' },
-  { name: 'F2', ev: () => key('F2'), mode: 'navigate', pane: 'both', want: 'edit.start' },
+  { name: 'F2', ev: () => key('F2'), mode: 'navigate', pane: 'both', want: 'edit.rename' },
   { name: 'Esc', ev: () => key('Escape'), mode: 'navigate', pane: 'both', want: 'escape' },
   { name: 'I', ev: () => key('i'), mode: 'navigate', pane: 'both', want: 'new.inbox' },
   { name: 'P', ev: () => key('p'), mode: 'navigate', pane: 'both', want: 'new.projectInbox' },

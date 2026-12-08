@@ -114,6 +114,11 @@ export function AddField({ today }: { today: string }) {
     if (title === '' || today === '') return
     const submitted = ++revision.current
     const into = project
+    // New tasks go to the top of the list they land in.
+    const beforeId = into
+      ? tree?.projects.find((p) => p.id === into.id)?.children.find((c) => c.section === 'inbox')
+          ?.id
+      : tree?.inbox[0]?.id
     setText('')
     setProject(null)
     // Undo deletes the new task, redo brings it back.
@@ -131,6 +136,7 @@ export function AddField({ today }: { today: string }) {
           title,
           section: 'inbox',
           ...(into && { parentId: into.id }),
+          ...(beforeId !== undefined && { beforeId }),
           scheduledOn: today,
         })
         id = task.id
