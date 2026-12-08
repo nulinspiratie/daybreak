@@ -250,13 +250,40 @@ kbd {
   color: var(--text2);
 }
 
-.tree > .tree__section:first-child {
+.tree > .tree__section:first-child,
+.tree > :first-child > .tree__section {
   margin-top: 0;
 }
 
 .tree__section-count {
   font-weight: 500;
   color: var(--text3);
+}
+
+/* INBOX, PROJECTS and a project's INBOX and TASKS are rows of their own: click or arrow to one, drop a task on it. */
+.tree__head-row {
+  border-radius: 5px;
+  cursor: default;
+}
+
+.tree__head-row:hover {
+  background: var(--hover);
+}
+
+.tree__head-row--selected {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.tree__head-row--drop,
+.tree__head-row--drop:hover {
+  background: var(--accentSoft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+}
+
+.tree__head-row--drop .tree__section-count {
+  color: var(--accent);
 }
 
 /* A project's inbox: a flat list at the top of the project, lighter than the tree below it. */
@@ -1416,6 +1443,11 @@ kbd {
 .dragrow--origin .row {
   background: var(--hover);
   box-shadow: inset 0 0 0 1px var(--line2);
+}
+
+/* Breathing room between top-level projects. */
+.dragrow--project-gap {
+  margin-top: 10px;
 }
 
 .dropline {

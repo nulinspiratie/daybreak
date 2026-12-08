@@ -20,27 +20,36 @@ import {
   useDrag,
   usePaneDrop,
 } from './Dnd'
-import { type FlatRow, flatten, isProjectInbox } from './flatten'
+import {
+  buildTreeEntries,
+  type FlatRow,
+  flatten,
+  type HeaderKind,
+  INBOX_HEAD,
+  parseHeaderId,
+  type TreeHeader,
+} from './flatten'
 import { rowKey } from './optimistic'
-import { INBOX_EMPTY, PROJECTS_HEAD, withoutDescendants } from './projectDrop'
+import { INBOX_EMPTY, withoutDescendants } from './projectDrop'
 import { rowControlClick } from './rowControlClick'
 import { TreeRow } from './TreeRow'
 
-function collapsedParents(nodes: TreeNode[], out: string[] = []): string[] {
+function collapsedParents(nodes: TreeNode[], topLevel = false, out: string[] = []): string[] {
   for (const n of nodes) {
-    if (n.children.length > 0) {
+    // An empty top-level project folds too.
+    if (n.children.length > 0 || topLevel) {
       if (n.collapsed) out.push(n.id)
-      collapsedParents(n.children, out)
+      collapsedParents(n.children, false, out)
     }
   }
   return out
 }
 
-function expandedParents(nodes: TreeNode[], out: string[] = []): string[] {
+function expandedParents(nodes: TreeNode[], topLevel = false, out: string[] = []): string[] {
   for (const n of nodes) {
-    if (n.children.length > 0) {
+    if (n.children.length > 0 || topLevel) {
       if (!n.collapsed) out.push(n.id)
-      expandedParents(n.children, out)
+      expandedParents(n.children, false, out)
     }
   }
   return out
@@ -66,76 +75,75 @@ export function collapsedAncestors(nodes: TreeNode[], id: string): string[] {
 const sameIds = (a: ReadonlySet<string>, b: string[]) =>
   a.size === b.length && b.every((x) => a.has(x))
 
-function SectionHead({
-  title,
-  count,
-  onAdd,
-}: {
-  title: string
-  count: number
-  /** Shows a "+" that adds a task to this section. */
-  onAdd?: () => void
-}) {
-  return (
-    <div className="tree__section" role="none">
-      <span>{title}</span>
-      <span className="tree__section-count">{count}</span>
-      {onAdd && (
-        <button
-          type="button"
-          className="tree__section-add"
-          aria-label={`Add to ${title} (I)`}
-          title={`Add to ${title} (I)`}
-          onClick={(e) => rowControlClick(e, onAdd)}
-        >
-          <svg aria-hidden="true" width="10" height="10" viewBox="0 0 16 16">
-            <path
-              d="M8 2.5v11M2.5 8h11"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
-        </button>
-      )}
-    </div>
-  )
+const PLUS = (
+  <svg aria-hidden="true" width="10" height="10" viewBox="0 0 16 16">
+    <path d="M8 2.5v11M2.5 8h11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+  </svg>
+)
+
+const ADD_LABEL: Record<HeaderKind, string> = {
+  inbox: 'Add to Inbox (I)',
+  projects: 'Add to Projects',
+  projectInbox: "Add to this project's inbox (P)",
+  projectTasks: "Add to this project's tasks",
 }
 
 /**
- * The label over a project's inbox, a flat list at the top of the project: "Inbox", its open
- * count and a "+" that adds a task to it (like P). Shown only while the inbox has rows.
+ * A selectable header: INBOX and PROJECTS at the top level, INBOX and TASKS in a project. Click
+ * or arrow to it, Enter or "+" adds a task at the top of its list, and a task can be dropped on it.
  */
-function ProjectInboxHead({
-  depth,
-  count,
+function HeaderRow({
+  header,
+  label,
+  selected,
+  dropping,
+  onSelect,
   onAdd,
 }: {
-  depth: number
-  count: number
+  header: TreeHeader
+  label: string
+  selected: boolean
+  /** A dragged task would land at the top of this header's list. */
+  dropping: boolean
+  onSelect: (id: string) => void
   /** Omitted for a nested project's carried-over inbox, which takes no new tasks. */
-  onAdd?: () => void
+  onAdd?: (id: string) => void
 }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (selected) ref.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [selected])
+  const top = header.headerKind === 'inbox' || header.headerKind === 'projects'
+  const cls = [
+    'tree__head-row',
+    top ? 'tree__section' : 'tree__pinbox',
+    selected && 'tree__head-row--selected',
+    dropping && 'tree__head-row--drop',
+  ]
   return (
-    <div className="tree__pinbox" role="none" style={{ paddingLeft: 76 + depth * 22 }}>
-      <span>Inbox</span>
-      <span className="tree__section-count">{count}</span>
+    // biome-ignore lint/a11y/useKeyWithClickEvents: keys are handled by the one global listener (useKeyboard)
+    <div
+      ref={ref}
+      role="treeitem"
+      aria-level={header.depth + 1}
+      aria-selected={selected}
+      aria-label={label}
+      className={cls.filter(Boolean).join(' ')}
+      data-id={header.id}
+      style={top ? undefined : { paddingLeft: 76 + header.depth * 22 }}
+      onClick={() => onSelect(header.id)}
+    >
+      <span>{header.title}</span>
+      <span className="tree__section-count">{header.count}</span>
       {onAdd && (
         <button
           type="button"
           className="tree__section-add"
-          aria-label="Add to this project's inbox (P)"
-          title="Add to this project's inbox (P)"
-          onClick={(e) => rowControlClick(e, onAdd)}
+          aria-label={ADD_LABEL[header.headerKind]}
+          title={ADD_LABEL[header.headerKind]}
+          onClick={(e) => rowControlClick(e, () => onAdd(header.id))}
         >
-          <svg aria-hidden="true" width="9" height="9" viewBox="0 0 16 16">
-            <path
-              d="M8 2.5v11M2.5 8h11"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
+          {PLUS}
         </button>
       )}
     </div>
@@ -221,20 +229,34 @@ export function TreePane() {
   )
   const firstProject = rows.findIndex((r) => r.section === 'projects')
   const projectsAt = firstProject < 0 ? rows.length : firstProject
-  // The Projects heading is in the list too: rows sort around it, and dropping on it crosses sections.
-  const dndIds = useMemo(() => {
-    const ids = rows.map((r) => dndId('tree', r.id))
-    ids.splice(projectsAt, 0, dndId('tree', PROJECTS_HEAD))
-    return ids
-  }, [rows, projectsAt])
+  // The dragged project's own INBOX and TASKS headers go with it.
+  const entries = useMemo(
+    () => buildTreeEntries(rows, { skipHeadersFor: dragged }),
+    [rows, dragged],
+  )
+  // The headers are in the list too: rows sort around them, and dropping on one lands at the top
+  // of its list (the Projects heading crosses sections).
+  const dndIds = useMemo(
+    () => entries.filter((e) => e.kind === 'row' || !e.readOnly).map((e) => dndId('tree', e.id)),
+    [entries],
+  )
+  const firstTopProject = rows.find((r) => r.section === 'projects' && r.depth === 0)?.id
   // Into an empty Inbox the line is drawn in the empty slot; the rows stay where they are.
   const intoEmptyInbox =
     dragged !== null &&
     drag.over === 'tree' &&
-    drag.tree?.section === 'inbox' &&
-    drag.tree.parentId === null &&
+    drag.overTreeId === INBOX_EMPTY &&
+    drag.tree !== null &&
     projectsAt === 0
   const stayPut = (dragged !== null && drag.over === 'tree' && !drag.tree) || intoEmptyInbox
+  // Over Inbox, a project's INBOX or TASKS: the header is lit instead of a line at the row's slot.
+  const overKind = parseHeaderId(drag.overTreeId)?.headerKind
+  const overBucket =
+    dragged !== null &&
+    drag.over === 'tree' &&
+    drag.tree !== null &&
+    overKind !== undefined &&
+    overKind !== 'projects'
   const dropLabel =
     drag.over !== 'tree'
       ? null
@@ -298,11 +320,14 @@ export function TreePane() {
   }, [setUi, runCommand])
   // Same as I: a draft at the end of Inbox.
   const onNewInbox = useCallback(() => runCommand('new.inbox'), [runCommand])
-  // Same as P on the project: a draft at the end of its inbox.
-  const onNewProjectInbox = (projectId: string) => {
-    setUi({ treeSel: projectId, pane: 'tree' })
-    runCommand('new.projectInbox')
-  }
+  // "+" on a header selects it and runs Enter's command there: a draft at the top of its list.
+  const onAddHeader = useCallback(
+    (id: string) => {
+      setUi({ treeSel: id, pane: 'tree' })
+      runCommand('edit.start')
+    },
+    [setUi, runCommand],
+  )
   // Double-click on a title edits it (Enter); elsewhere on a row, folds or unfolds it.
   const onEditTitle = useCallback((id: string) => onRowCommand(id, 'edit.start'), [onRowCommand])
   // Blur from the title editor; one that comes after editing moved elsewhere is ignored.
@@ -313,49 +338,57 @@ export function TreePane() {
     [runCommand],
   )
   // One button: collapses every open parent, or, once nothing is open, expands them all.
-  const anyExpanded = tree ? expandedParents([...tree.inbox, ...tree.projects]).length > 0 : false
+  const anyExpanded = tree
+    ? expandedParents(tree.inbox).length + expandedParents(tree.projects, true).length > 0
+    : false
   const toggleAll = () => {
     if (!tree) return
     if (anyExpanded) setUi({ revealed: new Set() })
     const ids = anyExpanded
-      ? expandedParents([...tree.inbox, ...tree.projects])
-      : collapsedParents([...tree.inbox, ...tree.projects])
+      ? [...expandedParents(tree.inbox), ...expandedParents(tree.projects, true)]
+      : [...collapsedParents(tree.inbox), ...collapsedParents(tree.projects, true)]
     for (const id of ids) {
       run(() => api.send('PATCH', `/api/tasks/${id}`, { collapsed: anyExpanded }))
     }
   }
 
-  const inboxOpen = tree ? tree.inbox.filter((n) => n.status === 'open').length : 0
-  const renderRow = (r: FlatRow, i: number, list: FlatRow[]) => {
+  const projectTitle = (id: string | null) => rows.find((r) => r.id === id)?.node.title ?? ''
+  const renderHeader = (h: TreeHeader) => {
+    const label = h.parentId === null ? h.title : `${h.title} of ${projectTitle(h.parentId)}`
+    const el = (
+      <HeaderRow
+        header={h}
+        label={label}
+        selected={active && treeSel === h.id}
+        dropping={overBucket && drag.overTreeId === h.id}
+        onSelect={onSelect}
+        onAdd={h.readOnly ? undefined : onAddHeader}
+      />
+    )
+    return h.readOnly ? el : <DropHeading id={h.id}>{el}</DropHeading>
+  }
+
+  const renderRow = (r: FlatRow) => {
     const isDragged = r.id === dragged
-    const above = list[i - 1]
-    const startsInbox =
-      isProjectInbox(r) && !(above && isProjectInbox(above) && above.parentId === r.parentId)
-    const project = startsInbox ? list.find((x) => x.id === r.parentId) : undefined
     return (
       // Keyed by the placeholder a new row was first shown under, so it isn't remounted (and its
       // editor reset) when the server's answer gives it its real id.
       <Fragment key={rowKey(r.id)}>
-        {project && (
-          <ProjectInboxHead
-            depth={r.depth}
-            count={
-              project.node.children.filter((c) => c.section === 'inbox' && c.status === 'open')
-                .length
-            }
-            onAdd={project.parentId === null ? () => onNewProjectInbox(project.id) : undefined}
-          />
-        )}
         <DragRow
           pane="tree"
           id={r.id}
           disabled={dragOff || r.isDraft === true}
           indicator={
-            isDragged && drag.over === 'tree' && drag.tree && !intoEmptyInbox
+            isDragged && drag.over === 'tree' && drag.tree && !intoEmptyInbox && !overBucket
               ? { depth: drag.tree.depth }
               : undefined
           }
           activeClass={drag.over === 'day' ? 'dragrow--origin' : 'dragrow--source'}
+          className={
+            r.section === 'projects' && r.depth === 0 && r.id !== firstTopProject
+              ? 'dragrow--project-gap'
+              : undefined
+          }
         >
           <TreeRow
             row={r}
@@ -472,13 +505,17 @@ export function TreePane() {
             items={dndIds}
             strategy={stayPut ? STAY_PUT : verticalListSortingStrategy}
           >
-            <SectionHead title="Inbox" count={inboxOpen} onAdd={onNewInbox} />
-            {projectsAt === 0 && <EmptyInbox onAdd={onNewInbox} dropping={intoEmptyInbox} />}
-            {rows.slice(0, projectsAt).map(renderRow)}
-            <DropHeading id={PROJECTS_HEAD}>
-              <SectionHead title="Projects" count={tree.projects.length} />
-            </DropHeading>
-            {rows.slice(projectsAt).map(renderRow)}
+            {entries.map((e) => {
+              if (e.kind === 'row') return renderRow(e.row)
+              return (
+                <Fragment key={e.id}>
+                  {renderHeader(e)}
+                  {e.id === INBOX_HEAD && projectsAt === 0 && (
+                    <EmptyInbox onAdd={onNewInbox} dropping={intoEmptyInbox} />
+                  )}
+                </Fragment>
+              )
+            })}
           </SortableContext>
         )}
       </div>

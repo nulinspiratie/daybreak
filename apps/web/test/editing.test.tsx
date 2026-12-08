@@ -60,7 +60,7 @@ const get = (id: string) => {
   return r
 }
 const toNode = (r: Row): TreeNode =>
-  node(r.id, kids(r.id, r.section), {
+  node(r.id, [...kids(r.id, 'inbox'), ...kids(r.id, 'projects')], {
     parentId: r.parentId,
     section: r.section,
     title: r.title,
@@ -874,5 +874,102 @@ describe('leaving the editor', () => {
     ])
     expect(error).toHaveBeenCalledWith(expect.objectContaining({ message: 'disk full' }))
     error.mockRestore()
+  })
+})
+
+describe('project headers', () => {
+  const header = (id: string) => document.querySelector(`[data-id="${id}"]`) as HTMLElement
+  const addProject = (id: string, title: string) =>
+    db.push({ id, parentId: null, section: 'projects', title, collapsed: false, deleted: false })
+  const addInbox = (id: string, parentId: string, title: string) =>
+    db.push({ id, parentId, section: 'inbox', title, collapsed: false, deleted: false })
+
+  it('Enter on a clicked INBOX or TASKS header adds at the top of that list', async () => {
+    addInbox('b1', 'p1', 'Box one')
+    await start(null)
+    fireEvent.click(header('pinbox:p1'))
+    expect(ui()).toMatchObject({ treeSel: 'pinbox:p1', pane: 'tree' })
+    expect(header('pinbox:p1').className).toContain('tree__head-row--selected')
+    await press('Enter')
+    expect(ui().draft).toEqual({
+      section: 'inbox',
+      parentId: 'p1',
+      beforeId: 'b1',
+      returnTo: 'pinbox:p1',
+    })
+    await type('first inbox')
+    await press('Escape')
+    await settle()
+    expect(titlesUnder('p1', 'inbox')).toEqual(['first inbox', 'Box one'])
+
+    fireEvent.click(header('ptasks:p1'))
+    await press('Enter')
+    await type('first task')
+    await press('Escape')
+    await settle()
+    expect(titlesUnder('p1')).toEqual(['first task', 'Child one', 'Child two'])
+  })
+
+  it('ArrowDown from the last inbox task in edit mode skips the TASKS header', async () => {
+    addInbox('b1', 'p1', 'Box one')
+    await start('b1')
+    await press('Enter')
+    await press('ArrowDown')
+    expect(ui()).toMatchObject({ editing: { id: 'c1' }, treeSel: 'c1' })
+    expect(editor().value).toBe('Child one')
+  })
+
+  it('+ on TASKS and PROJECTS adds at the top of those lists, opening one draft each', async () => {
+    await start(null)
+    const add = (id: string) => within(header(id)).getByRole('button')
+    fireEvent.click(add('ptasks:p2'))
+    expect(ui().draft).toMatchObject({ section: 'projects', parentId: 'p2', returnTo: 'ptasks:p2' })
+    expect(screen.getAllByRole('textbox')).toHaveLength(1)
+    await type('sub')
+    await press('Escape')
+    await settle()
+    expect(titlesUnder('p2')).toEqual(['sub'])
+
+    fireEvent.click(add('head:projects'))
+    expect(ui().draft).toEqual({
+      section: 'projects',
+      parentId: null,
+      beforeId: 'p1',
+      returnTo: 'head:projects',
+    })
+    await type('new project')
+    await press('Escape')
+    await settle()
+    expect(titlesUnder(null)).toEqual(['new project', 'Project one', 'Project two'])
+  })
+
+  it('every top-level project after the first gets the spacing class', async () => {
+    await start(null)
+    const wrap = (id: string) => header(id).closest('.dragrow')!
+    expect(wrap('p1').className).not.toContain('dragrow--project-gap')
+    expect(wrap('p2').className).toContain('dragrow--project-gap')
+    expect(wrap('c1').className).not.toContain('dragrow--project-gap')
+  })
+
+  it('an empty top-level project shows INBOX and TASKS, folds away, and joins Collapse all', async () => {
+    addProject('p3', 'Empty project')
+    await start(null)
+    expect(header('pinbox:p3')).toBeTruthy()
+    expect(header('ptasks:p3')).toBeTruthy()
+    const row = header('p3')
+    fireEvent.click(within(row).getByRole('button', { name: 'Collapse' }))
+    await settle()
+    expect(db.find((r) => r.id === 'p3')!.collapsed).toBe(true)
+    expect(header('pinbox:p3')).toBeNull()
+    expect(header('ptasks:p3')).toBeNull()
+    expect(screen.queryByText('0/0')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }))
+    await settle()
+    expect(db.every((r) => r.parentId !== null || r.section === 'inbox' || r.collapsed)).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
+    await settle()
+    expect(db.find((r) => r.id === 'p3')!.collapsed).toBe(false)
+    expect(header('pinbox:p3')).toBeTruthy()
   })
 })

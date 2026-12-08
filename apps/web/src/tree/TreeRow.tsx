@@ -1,7 +1,7 @@
 import { daysBetween } from '@daybreak/core/dates'
 import { memo, useEffect, useRef } from 'react'
 import { DayCell } from './DayCell'
-import { type FlatRow, isProjectInbox } from './flatten'
+import { type FlatRow, isFoldable, isProjectInbox } from './flatten'
 import { RowCheckbox, type RowState } from './RowCheckbox'
 import { quickAction, rowControlClick } from './rowControlClick'
 import { EditingTag, TitleEditor } from './TitleEditor'
@@ -88,7 +88,8 @@ export const TreeRow = memo(function TreeRow(p: TreeRowProps) {
     closed && 'row__title--struck',
     state === 'cancelled' && 'row__title--cancelled',
   ]
-  const collapsed = row.hasChildren && node.collapsed
+  const foldable = isFoldable(row)
+  const collapsed = foldable && node.collapsed
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (selected || linked) ref.current?.scrollIntoView?.({ block: 'nearest' })
@@ -104,7 +105,7 @@ export const TreeRow = memo(function TreeRow(p: TreeRowProps) {
       aria-labelledby={editing ? undefined : `title-${row.id}`}
       aria-label={editing ? node.title || 'New task' : undefined}
       aria-describedby={p.describedBy}
-      aria-expanded={row.hasChildren ? !collapsed : undefined}
+      aria-expanded={foldable ? !collapsed : undefined}
       className={rowCls.filter(Boolean).join(' ')}
       data-state={state}
       data-id={row.id}
@@ -118,7 +119,7 @@ export const TreeRow = memo(function TreeRow(p: TreeRowProps) {
         if (el?.closest('.row__title')) {
           window.getSelection()?.removeAllRanges()
           p.onEditTitle?.(row.id)
-        } else if (row.hasChildren) p.onToggleCollapse(row.id)
+        } else if (foldable) p.onToggleCollapse(row.id)
       }}
     >
       <DayCell date={node.scheduledOn} today={p.today} closed={closed} preview={p.previewToday} />
@@ -126,7 +127,7 @@ export const TreeRow = memo(function TreeRow(p: TreeRowProps) {
         {GUIDE_DOTS}
       </span>
       <span className="row__indent" aria-hidden="true" style={{ width: depth * 22 }} />
-      {row.hasChildren ? (
+      {foldable ? (
         <button
           type="button"
           className="row__chev"
@@ -218,7 +219,7 @@ export const TreeRow = memo(function TreeRow(p: TreeRowProps) {
           />
         </svg>
       )}
-      {collapsed && (
+      {collapsed && node.totalCount > 0 && (
         <span className="row__count">
           {node.doneCount}/{node.totalCount}
         </span>

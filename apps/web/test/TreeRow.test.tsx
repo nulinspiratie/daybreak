@@ -105,6 +105,27 @@ describe('TreeRow', () => {
     expect(item().getAttribute('aria-expanded')).toBe('false')
   })
 
+  it('an empty top-level project has a chevron that folds it, and shows no 0/0 when collapsed', () => {
+    const onToggleCollapse = vi.fn()
+    const open = show(row({}, 0, 'projects'), false, { onToggleCollapse })
+    expect(item().getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
+    expect(onToggleCollapse).toHaveBeenCalledWith('t1')
+    fireEvent.doubleClick(item())
+    expect(onToggleCollapse).toHaveBeenCalledTimes(2)
+    open.unmount()
+    show(row({ collapsed: true }, 0, 'projects'))
+    expect(item().getAttribute('aria-expanded')).toBe('false')
+    expect(screen.getByRole('button', { name: 'Expand' })).toBeTruthy()
+    expect(screen.queryByText('0/0')).toBeNull()
+  })
+
+  it('an empty task below the top level has no chevron', () => {
+    show(row({}, 1, 'projects'))
+    expect(screen.queryByRole('button', { name: 'Collapse' })).toBeNull()
+    expect(item().getAttribute('aria-expanded')).toBeNull()
+  })
+
   it('an expanded parent shows no count', () => {
     show(row({ collapsed: false, doneCount: 2, totalCount: 5, children: [node('c')] }))
     expect(screen.queryByText('2/5')).toBeNull()

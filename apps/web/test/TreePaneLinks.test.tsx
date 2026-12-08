@@ -89,19 +89,23 @@ describe('project inbox in the tree', () => {
   it('shows an Inbox label with its open count over the project inbox, lighter rows', async () => {
     tree.projects[0] = { ...tree.projects[0]!, collapsed: false }
     await start()
-    const head = screen.getAllByText('Inbox').find((el) => el.closest('.tree__pinbox'))!
-    const label = head.closest('.tree__pinbox') as HTMLElement
-    expect(within(label).getByText('1')).toBeTruthy()
+    const head = document.querySelector('[data-id="pinbox:fr"]') as HTMLElement
+    expect(head.className).toContain('tree__pinbox')
+    expect(within(head).getByText('1')).toBeTruthy()
     expect(rowOf('Message X').className).toContain('row--pinbox')
     expect(rowOf('Milestone 2').className).not.toContain('row--pinbox')
-    // No label for a project without an inbox.
-    expect(document.querySelectorAll('.tree__pinbox')).toHaveLength(1)
+    // A project without an inbox still has its (empty) INBOX and TASKS headers.
+    expect(
+      within(document.querySelector('[data-id="pinbox:gm"]') as HTMLElement).getByText('0'),
+    ).toBeTruthy()
+    expect(document.querySelector('[data-id="ptasks:gm"]')).toBeTruthy()
   })
 
   it("the label's + opens a draft at the top of that project's inbox", async () => {
     tree.projects[0] = { ...tree.projects[0]!, collapsed: false }
     await start()
-    fireEvent.click(screen.getByRole('button', { name: "Add to this project's inbox (P)" }))
+    const head = document.querySelector('[data-id="pinbox:fr"]') as HTMLElement
+    fireEvent.click(within(head).getByRole('button', { name: "Add to this project's inbox (P)" }))
     expect(ui().draft).toEqual({
       section: 'inbox',
       parentId: 'fr',
@@ -125,8 +129,13 @@ describe('project inbox in the tree', () => {
     ]
     await start()
     expect(screen.getByText('Old loose task')).toBeTruthy()
-    expect(document.querySelectorAll('.tree__pinbox')).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: "Add to this project's inbox (P)" })).toBeNull()
+    const carried = document.querySelector('[data-id="pinbox:Q"]') as HTMLElement
+    expect(carried.className).toContain('tree__pinbox')
+    expect(within(carried).queryByRole('button')).toBeNull()
+    const own = document.querySelector('[data-id="pinbox:P"]') as HTMLElement
+    expect(
+      within(own).getByRole('button', { name: "Add to this project's inbox (P)" }),
+    ).toBeTruthy()
   })
 
   it('dims an open task scheduled more than a week ahead', async () => {
