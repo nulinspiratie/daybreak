@@ -16,8 +16,15 @@ function row(
   depth = 0,
   section: FlatRow['section'] = 'inbox',
 ): FlatRow {
-  const n = node('t1', [], { section, ...over })
-  return { id: n.id, node: n, depth, section, parentId: null, hasChildren: n.children.length > 0 }
+  const n = node('t1', [], { section, parentId: depth > 0 ? 'p' : null, ...over })
+  return {
+    id: n.id,
+    node: n,
+    depth,
+    section,
+    parentId: n.parentId,
+    hasChildren: n.children.length > 0,
+  }
 }
 
 const noop = () => {}
@@ -41,6 +48,33 @@ const item = () => screen.getByRole('treeitem')
 const title = () => screen.getByText('t1')
 
 describe('TreeRow', () => {
+  it.each([
+    'open',
+    'done',
+    'cancelled',
+  ] as const)('a %s top-level project has no checkbox and retains its collapse control', (status) => {
+    show(row({ status }, 0, 'projects'))
+    expect(item().querySelector('.cb')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Collapse' })).toBeTruthy()
+  })
+
+  it('a new project draft has no checkbox placeholder', () => {
+    show({ ...row({}, 0, 'projects'), isDraft: true }, true, { editing: true })
+    expect(item().querySelector('.cb')).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Task title' })).toBeTruthy()
+  })
+
+  it.each([
+    [0, 'inbox'],
+    [1, 'inbox'],
+    [1, 'projects'],
+  ] as const)('a task at depth %s in %s retains its checkbox', (depth, section) => {
+    const onToggleDone = vi.fn()
+    show(row({}, depth, section), false, { onToggleDone })
+    fireEvent.click(screen.getByRole('button', { name: 'Tick off' }))
+    expect(onToggleDone).toHaveBeenCalledWith('t1')
+  })
+
   it('shows the day label with its colour class and fade', () => {
     const { unmount } = show(row({ scheduledOn: '2026-11-06' }))
     expect(screen.getByTestId('day-cell').textContent).toBe('6 Nov')

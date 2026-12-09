@@ -1,4 +1,4 @@
-import type { Section, TreeNode, TreeView } from '@daybreak/core'
+import type { Section, Task, TreeNode, TreeView } from '@daybreak/core'
 import type { Draft } from '../ui/store'
 
 export interface FlatRow {
@@ -12,6 +12,9 @@ export interface FlatRow {
 }
 
 export const DRAFT_ID = 'draft'
+
+export const isTopLevelProject = (task: Pick<Task, 'section' | 'parentId'>): boolean =>
+  task.section === 'projects' && task.parentId === null
 
 /** A task in a project's inbox: section 'inbox' under a project (Inbox's own tasks have no parent). */
 export const isProjectInbox = (t: { section: Section; parentId: string | null }): boolean =>

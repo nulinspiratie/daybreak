@@ -26,6 +26,7 @@ import {
   flatten,
   type HeaderKind,
   INBOX_HEAD,
+  isTopLevelProject,
   parseHeaderId,
   type TreeHeader,
 } from './flatten'
@@ -381,7 +382,7 @@ export function TreePane() {
           disabled={dragOff || r.isDraft === true}
           indicator={
             isDragged && drag.over === 'tree' && drag.tree && !intoEmptyInbox && !overBucket
-              ? { depth: drag.tree.depth }
+              ? { depth: drag.tree.depth, project: isTopLevelProject(drag.tree) }
               : undefined
           }
           activeClass={drag.over === 'day' ? 'dragrow--origin' : 'dragrow--source'}

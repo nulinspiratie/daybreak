@@ -525,6 +525,30 @@ kbd {
   );
 }
 
+.row--project {
+  gap: 0;
+}
+
+.row--project .row__handle {
+  width: 8px;
+}
+
+.row--project .row__chev {
+  width: 12px;
+  margin-right: 6px;
+}
+
+.row--project > :nth-child(n + 6) {
+  margin-left: 6px;
+}
+
+.row--project .row__title,
+.row--project .row__editor,
+.dragcard--project .dragcard__title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .row__chev,
 .row__chev-gap {
   width: 16px;
@@ -1535,6 +1559,10 @@ kbd {
   top: -2px;
 }
 
+.dropline--project {
+  left: 76px;
+}
+
 .dropline--bottom {
   top: auto;
   bottom: -2px;
@@ -1556,7 +1584,7 @@ kbd {
   /* 18 px right of the drop line's ring (122 px in, plus 22 per level) and 19 px lower than the
      row under the pointer, as in the design, so the line's start stays in view. A margin, not a
      transform: .dragcard__anchor, which picks the drop target, stays on the pointer's row. */
-  margin: 19px 0 0 calc(140px + var(--depth, 0) * 22px);
+  margin: 19px 0 0 calc(var(--drop-start, 126px) + 14px + var(--depth, 0) * 22px);
   padding: 0 10px 0 4px;
   border-radius: 6px;
   background: var(--pane);
