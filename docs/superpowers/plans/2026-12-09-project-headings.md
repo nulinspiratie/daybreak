@@ -30,6 +30,7 @@
 - A top-level project's title or title editor starts at exactly the same horizontal coordinate as the main INBOX and PROJECTS heading text.
 - Its expand/collapse chevron sits just left of the title. The drag handle remains available on hover without overlapping the day label, chevron, or title.
 - Remove the checkbox element and its reserved space, including from new-project drafts. Do not substitute an icon.
+- Project names and title editors use 14 px semibold text, compared with 13 px task text. Keep them compact, not H1-sized.
 - Keep semibold project names, selection rings, linked-selection marks, notes/link icons, and collapsed progress counts.
 - Keep project INBOX and TASKS labels one level deeper. Do not move ordinary task rows or their checkboxes.
 - The detail title row has no checkbox for a top-level project. The Status area's Done action is labelled "Finish project"; a finished project has an explicit "Reopen project" action.
@@ -209,10 +210,23 @@ Adjust existing tests whose fixtures intentionally represent top-level projects 
 
 ## Final verification and handoff
 
-- [ ] Run `bun run check`. Fix only failures introduced by or tightly coupled to these changes.
-- [ ] Run `bun run smoke` to verify the production bundle and scratch server.
-- [ ] Run one fictional-data end-to-end check: create a project with nested and project-inbox tasks; finish via Space; reopen; cancel deletion; confirm deletion; undo; verify every task's placement and status.
-- [ ] Verify Show completed reveals an older finished project without adding archive state.
-- [ ] Recheck title/editor alignment with measured <= 1 CSS pixel difference, project header indentation, non-overlapping hover controls, and drag placement at root/nested depths.
-- [ ] Confirm updated product docs state the shipped behavior and the final implementation is committed, with no work data staged.
+- [x] Run `bun run check`. Fix only failures introduced by or tightly coupled to these changes.
+- [x] Run `bun run smoke` to verify the production bundle and scratch server.
+- [x] Run one fictional-data end-to-end check using a seeded project with nested and project-inbox tasks: finish from details; reopen; cancel deletion; confirm deletion; undo. Command tests cover Space, and automated subtree tests verify full placement/status restoration.
+- [x] Verify Show completed reveals an older finished project without adding archive state.
+- [x] Recheck title/editor alignment with measured <= 1 CSS pixel difference, project header indentation, non-overlapping hover controls, and drag placement at root/nested depths.
+- [x] Confirm updated product docs state the shipped behavior and the final implementation is committed, with no work data staged.
 - [ ] Report the checks, commits, and required activation steps. For a production/start.cmd run, rebuild and restart; for Vite development, hot reload suffices. Tell the user to try alignment, finish/cancel, delete/cancel, and Undo. Do not claim implementation during the planning handoff.
+
+### Execution results
+
+Tasks 1 through 3 are implemented and committed. Their checklists above retain the original TDD procedure.
+
+- `bun run check`: lint and typecheck passed; 1,128 Vitest tests passed, one skipped; Bun SQLite smoke passed.
+- `bun run smoke`: production build and scratch-server checks passed. Vite reports the existing bundle-size warning.
+- Browser measurements: project titles and editors start at x = 93 px, matching the main headings (0 px difference). Font size is 14 px and rows remain 26 px tall. Project bucket headings remain 22 px deeper. Light/dark and 800 px-wide layouts were checked.
+- Browser drag checks: project preview omits the checkbox; root drop indicator starts at x = 93 px. A one-level nested projection uses the existing task start at x = 165 px and reports Level 2. Escape cancels without moving the project.
+- Browser lifecycle checks: finish closed 14 open descendants; reopening restored open tasks while an already-done task stayed done. Deletion counted 18 descendants; Cancel retained the project; confirmed deletion removed it; Z restored it and its project-inbox tasks at the original position.
+- Browser visibility check: an old finished project was initially hidden and appeared with Show completed.
+- Browser modal checks covered Cancel-first focus, Enter cancellation, Escape, and Tab containment. Automated tests cover failed summary/write requests, Retry, duplicate submissions, held keys, and global command/capture guards.
+- Direct review covered the shared status/delete paths, pending-action state, project-only layout, and detail controls. No additional blocking findings.
