@@ -5,6 +5,7 @@ import { MyDayPane } from './myday/MyDayPane'
 import { PickerHost } from './picker/PickerHost'
 import { ReviewScreen, useOpenReviewWhenDue } from './review/ReviewScreen'
 import { ConfirmLive } from './shell/ConfirmNote'
+import { ProjectActionDialog } from './shell/ProjectActionDialog'
 import { TitleBar } from './shell/TitleBar'
 import { Toast } from './shell/Toast'
 import { DragAndDrop } from './tree/Dnd'
@@ -32,6 +33,7 @@ export function App() {
             </DragAndDrop>
           </div>
           <PickerHost />
+          <ProjectActionDialog />
         </>
       )}
       <Toast />

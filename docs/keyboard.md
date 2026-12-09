@@ -127,6 +127,14 @@ Every list-level creation (Enter on a header, "+", I, P, N, `@project`) puts the
 
 ## Planning the day
 
+### Project finish and delete confirmation
+
+Top-level projects have no checkbox in the tree. Space on an unfinished project opens a confirmation dialog; its checkbox in My Day uses the same path. Confirming finishes its open descendants too, including its inbox. Space on a finished project reopens it.
+
+Del in the tree, Shift+Del in either pane, and Backspace on an empty saved project title always ask before deleting the project and its whole subtree. Del in My Day still only removes the project from today. Discarding an unsaved project draft does not ask.
+
+The dialog starts with Cancel focused. Enter there cancels, Tab stays inside the dialog, and Esc cancels unless a write is in progress. Held Space/Del cannot confirm it. Task commands, dragging and automatic capture focus wait until the dialog closes. Confirmation is disabled while the full project contents load; failures are shown and can be retried. Counts include hidden and cancelled tasks for deletion, and only open tasks for finishing. They describe the loaded snapshot; the server applies the action to the live subtree. Undo remains Z or Ctrl+Z after a successful action.
+
 | Action | Tree | My Day | Mouse | Status |
 | --- | --- | --- | --- | --- |
 | Schedule today (end of My Day) | T | T | Quick action; drag into My Day | built |

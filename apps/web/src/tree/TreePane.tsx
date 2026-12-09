@@ -183,7 +183,7 @@ export function TreePane() {
   const editingId = useUi((s) => (s.pane === 'tree' ? s.editing?.id : undefined))
   const confirmId = useUi((s) => (s.pane === 'tree' ? s.confirm?.id : undefined))
   const setUi = useUi((s) => s.set)
-  const dragOff = useUi((s) => s.editing !== null || s.picker !== null)
+  const dragOff = useUi((s) => s.editing !== null || s.picker !== null || s.projectAction !== null)
   const drag = useDrag()
   const paneDrop = usePaneDrop('tree')
   const { data: sourceTree, isError } = useTree(showCompleted ? 'all' : 'recent')

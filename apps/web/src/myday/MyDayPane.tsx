@@ -40,7 +40,7 @@ export function MyDayPane() {
     },
     [getEnv],
   )
-  const dragOff = useUi((s) => s.editing !== null || s.picker !== null)
+  const dragOff = useUi((s) => s.editing !== null || s.picker !== null || s.projectAction !== null)
   const drag = useDrag()
   const paneDrop = usePaneDrop('day')
 

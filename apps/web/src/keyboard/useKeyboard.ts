@@ -116,7 +116,7 @@ export function createKeyHandler(run: (cmd: Command) => void): (e: KeyboardEvent
     if (e.isComposing || e.defaultPrevented) return
     const ui = useUi.getState()
     // A drag owns the keys: dnd-kit's own Esc cancels it, and nothing else may act meanwhile.
-    if (ui.reviewOpen || ui.dragging) return
+    if (ui.reviewOpen || ui.dragging || ui.projectAction) return
     if (ui.picker) {
       // The picker owns the keys from the moment it opens. Once its card is shown it handles them;
       // until then (R32: still loading) they do nothing, except Esc, which closes it.

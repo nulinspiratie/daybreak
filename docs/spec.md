@@ -27,7 +27,7 @@ The one thing that decides whether it sticks: a morning review that takes about 
 
 - One nested task tree: Inbox plus projects, any depth.
 - Full keyboard control and full mouse control (drag to reorder, drag to indent, drag into My Day). The keyboard has to be as good as an outliner like Logseq: adding, deleting, reordering, re-nesting and moving tasks into and around My Day all without the mouse (design.md, "Keyboard map").
-- Delete (Del), with an undo toast. Separate from cancel: delete is for mistakes, cancel is for work you decided not to do.
+- Delete (Del), with an undo toast. Top-level projects always ask for confirmation before deletion, including when empty. Separate from cancel: delete is for mistakes, cancel is for work you decided not to do.
 - Undo (Z or Ctrl+Z) for the main window's recent changes, one per press, newest first (design.md, "Undo").
 - My Day: the tasks scheduled for today, in the order they'll be done.
 - Morning review: clears yesterday's leftovers one by one.
@@ -90,6 +90,7 @@ Exactly one at a time:
 - Inbox is flat: Tab does nothing on an Inbox task. To give it subtasks, move it into Projects first. *(Builder's call.)* A project inbox is flat in the same way. Tab on a saved task always nests it under its previous sibling's regular tasks (TASKS), never into a project inbox *(2026-12-08)*. Shift+Tab on a project inbox task makes it a top-level project, right after its own (it becomes the sibling of its parent, as everywhere). *(Builder's call, 2026-11-29.)*
 - Moving with the keyboard (Mod+↑↓) is Logseq-style: one slot at a time at the same depth, crossing into neighbouring branches, between Inbox and Projects, and between a project's inbox and its tasks. A flat task passes through every top-level project's INBOX and TASKS buckets in both directions, even when one is empty; a task with subtasks and a nested project's carried-over inbox skip inboxes. Exact rules in design.md, "Moving with Mod+↑↓". Core implements this as `moveUp` / `moveDown` operations with unit tests for every boundary case.
 - Deleting a task deletes its whole subtree. It disappears from every view, the API and the CLI, and from logs written afterwards. A toast offers Undo (Z) for about 8 seconds, which brings the subtree back exactly where it was.
+- Top-level projects are compact headings without tree/detail checkboxes. Finishing one in the main window always asks first, even when empty; it completes the project and its open descendants, including its inbox, without changing already done or cancelled tasks. Reopening restores the tasks closed together with it. Finished projects use the existing recent-completion and Show completed rules, not a separate archive. Actual deletion always asks first and shows the project name and every live descendant that will be removed, including hidden, cancelled and inbox tasks. Del in My Day still only clears the day; Shift+Del asks to delete the project itself. Ordinary tasks and nested parents retain their existing behavior.
 
 ## 4. The morning review
 

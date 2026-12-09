@@ -8,6 +8,7 @@ import { queue, useDrainInvalidation } from '../src/api/hooks'
 import { DetailPanel } from '../src/detail/DetailPanel'
 import { useKeyboard } from '../src/keyboard/useKeyboard'
 import { ConfirmLive } from '../src/shell/ConfirmNote'
+import { ProjectActionDialog } from '../src/shell/ProjectActionDialog'
 import { resetPendingIds } from '../src/tree/optimistic'
 import { TreePane } from '../src/tree/TreePane'
 import { useUi } from '../src/ui/store'
@@ -33,6 +34,7 @@ function Harness() {
       <TreePane />
       <DetailPanel />
       <ConfirmLive />
+      <ProjectActionDialog />
     </>
   )
 }
@@ -86,6 +88,7 @@ beforeEach(() => {
     editing: null,
     draft: null,
     confirm: null,
+    projectAction: null,
     detailId: null,
     picker: null,
   })
@@ -108,7 +111,7 @@ const parent = (over: Partial<Task> = {}) =>
   })
 
 describe('status segments', () => {
-  it('Done on a parent goes through the same confirm flow as Space', async () => {
+  it('Done on a project opens the same confirmation dialog as Space', async () => {
     fake().reply = async (method, path, body) => {
       if (method === 'GET' && path === '/api/status')
         return { today: TODAY, needsReview: false, dayStartsAt: '04:00' }
@@ -124,17 +127,15 @@ describe('status segments', () => {
     const done = () => within(panel()).getByRole('button', { name: 'Done Space' })
     fireEvent.click(done())
     await flush()
-    expect(ui().confirm).toMatchObject({ id: 'p', status: 'done', openCount: 1 })
-    expect(
-      screen.getAllByText('1 open subtask. Press Space again to close them all.').length,
-    ).toBeGreaterThan(0)
-    fireEvent.click(done())
+    expect(ui().projectAction).toEqual({ taskId: 'p', action: 'finish' })
+    expect(writes()).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Finish project' }))
     await flush()
     expect(writes()).toEqual([
-      ['PATCH', '/api/tasks/p', { status: 'done' }],
       ['PATCH', '/api/tasks/p', { status: 'done', withOpenDescendants: true }],
     ])
     expect(ui().confirm).toBeNull()
+    expect(ui().projectAction).toBeNull()
   })
 
   it('Doing and Worked on use mark', async () => {
