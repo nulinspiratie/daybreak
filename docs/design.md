@@ -4,7 +4,7 @@ Taken from the design canvas (https://claude.ai/artifact/VQCavjAkzp3vyn4wKeLoYv)
 
 ## Feel
 
-Calm, quick, keyboard-first and mouse-friendly. A native-feeling Windows 11 tool, around the quality of Things 3 or Linear. Lists are the product, so row design matters more than anything else. No modal dialogs for routine actions.
+Calm, quick, keyboard-first and mouse-friendly. A native-feeling Windows 11 tool, around the quality of Things 3 or Linear. Lists are the product, so row design matters more than anything else. No modal dialogs for routine actions. Finishing or deleting a top-level project is an infrequent exception: a modal identifies the project and affected descendant count, with Cancel focused initially.
 
 ## Theme tokens
 
@@ -121,6 +121,10 @@ From top: path, "Back to My Day · Esc", a 20 px checkbox with the title, then:
   The Markdown preview stays sized to its content.
 - **Subtasks · N of M done:** child rows with checkbox and day chip.
 - Key hints along the bottom.
+
+Top-level project details omit the title checkbox. The Done status action reads "Finish project", and a closed project's Open action reads "Reopen project". A low-emphasis "Delete project..." button sits below Notes. Finish and delete use the same confirmation dialog as the keyboard, even for an empty project; no status or history changes until confirmation succeeds. The finish count includes open descendant tasks, and the delete count includes all live descendants, including hidden completed/cancelled tasks and the project inbox. The full tree must load before confirmation is enabled; read/write failures are shown, never replaced with an empty count. Cancel and Esc leave the project unchanged. While a request is saving, controls and Esc are disabled to prevent duplicate operations. The My Day checkbox remains available for deliberately scheduled projects and uses this finish dialog too.
+
+Finished projects follow the normal recent-completion rule and Show completed, rather than a separate archive. Reopen restores the descendants finished with the project. Deletion retains the existing Undo toast and history. Ordinary task checkboxes, nested-parent double-press confirmation and My Day's Del-to-unschedule behavior stay unchanged.
 
 ### Distant tasks
 
