@@ -29,6 +29,7 @@ import { type CommandEnv, moveTo, removeFromDay, scheduleAt } from '../keyboard/
 import { reportWriteError, useCommandEnv } from '../keyboard/useKeyboard'
 import { PATH_SEPARATOR } from '../myday/DayRow'
 import { useUi } from '../ui/store'
+import { isTopLevelProject } from './flatten'
 import { type DropProjection, isUnchanged, projectDayDrop, projectDrop } from './projectDrop'
 import { CheckMark } from './RowCheckbox'
 import { GUIDE_DOTS, stateOf } from './TreeRow'
@@ -194,7 +195,15 @@ function DragCard({ env, s, grabX }: { env: CommandEnv; s: DragState; grabX: num
   // Just below and right of where the drop line starts, so the line and its ring stay in view;
   // its x follows the projected depth, not the pointer.
   return (
-    <div className="dragcard" style={{ '--depth': s.tree?.depth ?? row.depth } as CSSProperties}>
+    <div
+      className={`dragcard${isTopLevelProject(row.node) ? ' dragcard--project' : ''}`}
+      style={
+        {
+          '--depth': s.tree?.depth ?? row.depth,
+          '--drop-start': s.tree && isTopLevelProject(s.tree) ? '76px' : '126px',
+        } as CSSProperties
+      }
+    >
       <span className="row__handle" aria-hidden="true">
         {GUIDE_DOTS}
       </span>
@@ -212,9 +221,11 @@ function DragCard({ env, s, grabX }: { env: CommandEnv; s: DragState; grabX: num
           </svg>
         )}
       </span>
-      <span className={`cb cb--${state === 'worked' ? 'open' : state}`} aria-hidden="true">
-        <CheckMark state={state} />
-      </span>
+      {!isTopLevelProject(row.node) && (
+        <span className={`cb cb--${state === 'worked' ? 'open' : state}`} aria-hidden="true">
+          <CheckMark state={state} />
+        </span>
+      )}
       <span className="dragcard__title">{row.node.title}</span>
       {subtasks > 0 && <span className="dragcard__badge">+{subtasks}</span>}
     </div>
@@ -362,6 +373,7 @@ const NO_DRAG = 'button, input, textarea, a, [data-title-editor]'
 export interface Indicator {
   depth: number | 'full'
   at?: 'top' | 'bottom'
+  project?: boolean
 }
 
 export interface DragRowProps {
@@ -421,9 +433,10 @@ export function DropHeading({ id, children }: { id: string; children: ReactNode 
 }
 
 /** The insertion line: a 2 px accent line, in the tree with a ring where the task will land. */
-export function DropLine({ depth, at = 'top' }: Indicator) {
+export function DropLine({ depth, at = 'top', project = false }: Indicator) {
   const cls = [
     'dropline',
+    project && 'dropline--project',
     depth === 'full' && 'dropline--full',
     at === 'bottom' && 'dropline--bottom',
   ]

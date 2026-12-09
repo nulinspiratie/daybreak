@@ -1,7 +1,7 @@
 import { daysBetween } from '@daybreak/core/dates'
 import { memo, useEffect, useRef } from 'react'
 import { DayCell } from './DayCell'
-import { type FlatRow, isFoldable, isProjectInbox } from './flatten'
+import { type FlatRow, isFoldable, isProjectInbox, isTopLevelProject } from './flatten'
 import { RowCheckbox, type RowState } from './RowCheckbox'
 import { quickAction, rowControlClick } from './rowControlClick'
 import { TaskLink } from './TaskLink'
@@ -70,11 +70,13 @@ export const TreeRow = memo(function TreeRow(p: TreeRowProps) {
   const { node, depth } = row
   const state = stateOf(row)
   const closed = state === 'done' || state === 'cancelled'
-  const strong = state === 'doing' || (row.section === 'projects' && depth === 0)
+  const project = isTopLevelProject(node)
+  const strong = state === 'doing' || project
   const draft = row.isDraft === true
   const editing = p.editing === true
   const rowCls = [
     'row',
+    project && 'row--project',
     selected && 'row--selected',
     editing && 'row--editing',
     state === 'doing' && 'row--doing',
@@ -91,6 +93,14 @@ export const TreeRow = memo(function TreeRow(p: TreeRowProps) {
   ]
   const foldable = isFoldable(row)
   const collapsed = foldable && node.collapsed
+  const worked = state === 'worked' && (
+    <span className="row__worked" data-testid="worked-mark" role="img" aria-label="Worked on today">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14">
+        <circle cx="7" cy="7" r="5.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        <path d="M7 1.4a5.6 5.6 0 0 1 0 11.2z" fill="currentColor" />
+      </svg>
+    </span>
+  )
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (selected || linked) ref.current?.scrollIntoView?.({ block: 'nearest' })
@@ -155,24 +165,13 @@ export const TreeRow = memo(function TreeRow(p: TreeRowProps) {
       ) : (
         <span className="row__chev-gap" aria-hidden="true" />
       )}
-      {draft ? (
-        <span className="cb cb--open" aria-hidden="true" />
-      ) : (
-        <RowCheckbox state={state} onToggle={() => p.onToggleDone(row.id)} />
-      )}
-      {state === 'worked' && (
-        <span
-          className="row__worked"
-          data-testid="worked-mark"
-          role="img"
-          aria-label="Worked on today"
-        >
-          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14">
-            <circle cx="7" cy="7" r="5.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
-            <path d="M7 1.4a5.6 5.6 0 0 1 0 11.2z" fill="currentColor" />
-          </svg>
-        </span>
-      )}
+      {!project &&
+        (draft ? (
+          <span className="cb cb--open" aria-hidden="true" />
+        ) : (
+          <RowCheckbox state={state} onToggle={() => p.onToggleDone(row.id)} />
+        ))}
+      {!project && worked}
       {editing ? (
         <TitleEditor
           id={row.id}
@@ -185,6 +184,7 @@ export const TreeRow = memo(function TreeRow(p: TreeRowProps) {
           {node.title}
         </span>
       )}
+      {project && worked}
       {node.notes.trim() !== '' && (
         <svg
           role="img"

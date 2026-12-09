@@ -21,6 +21,7 @@ export interface UiState {
   editing: { id: string | 'draft'; initial: string; text: string } | null
   draft: Draft | null
   confirm: { id: string; status: 'done' | 'cancelled'; openCount: number; until: number } | null
+  projectAction: { taskId: string; action: 'finish' | 'delete' } | null
   detailId: string | null
   /** Bumped by Ctrl+O on an open detail panel: the notes go into edit mode. */
   notesNonce: number
@@ -76,6 +77,7 @@ function withId(s: UiState, from: string, to: string): Partial<UiState> {
       ...(s.draft.returnTo !== undefined && { returnTo: swapTreeId(s.draft.returnTo, from, to) }),
     },
     confirm: s.confirm && { ...s.confirm, id: swap(s.confirm.id) },
+    projectAction: s.projectAction && { ...s.projectAction, taskId: swap(s.projectAction.taskId) },
   }
 }
 
@@ -109,6 +111,7 @@ function withoutId(s: UiState, id: string, fb: Parameters<UiState['dropId']>[1])
     editing: s.editing?.id === id ? null : s.editing,
     draft,
     confirm: s.confirm?.id === id ? null : s.confirm,
+    projectAction: s.projectAction?.taskId === id ? null : s.projectAction,
   }
 }
 
@@ -119,6 +122,7 @@ export const useUi = create<UiState>((set) => ({
   editing: null,
   draft: null,
   confirm: null,
+  projectAction: null,
   detailId: null,
   notesNonce: 0,
   showCompleted: false,

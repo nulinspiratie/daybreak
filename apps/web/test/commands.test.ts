@@ -5,6 +5,7 @@ import { createMutationQueue } from '../src/api/queue'
 import {
   type CommandEnv,
   confirmNoteText,
+  confirmProjectAction,
   moveTo,
   runCommand,
   scheduleAt,
@@ -19,7 +20,7 @@ import { createFakeApi, node } from './helpers'
 const TODAY = '2026-11-09'
 
 // Inbox: i1. Projects: p1 'Port fit routines' (m2 'Milestone 2' [c1..c4], c5), p2 collapsed [k1, k2], p3.
-const kids = (ids: string[]) => ids.map((id) => node(id))
+const kids = (ids: string[], parentId: string) => ids.map((id) => node(id, [], { parentId }))
 function view(): TreeView {
   return {
     today: TODAY,
@@ -27,12 +28,18 @@ function view(): TreeView {
     projects: [
       node(
         'p1',
-        [node('m2', kids(['c1', 'c2', 'c3', 'c4']), { title: 'Milestone 2' }), node('c5')],
+        [
+          node('m2', kids(['c1', 'c2', 'c3', 'c4'], 'm2'), {
+            title: 'Milestone 2',
+            parentId: 'p1',
+          }),
+          node('c5', [], { parentId: 'p1' }),
+        ],
         {
           title: 'Port fit routines',
         },
       ),
-      node('p2', kids(['k1', 'k2']), { collapsed: true }),
+      node('p2', kids(['k1', 'k2'], 'p2'), { collapsed: true }),
       node('p3', [], { link: 'C:\\work\\p3.txt' }),
     ],
     hiddenCompletedCount: 0,
@@ -46,9 +53,9 @@ const dayItem = (n: TreeNode): DayItem => ({
   totalCount: 0,
 })
 const DAY: DayItem[] = [
-  dayItem(node('d1', [], { scheduledOn: TODAY, title: 'Day one' })),
-  dayItem(node('d2', [], { scheduledOn: TODAY, title: 'Day two' })),
-  dayItem(node('d3', [], { scheduledOn: TODAY, title: 'Day three' })),
+  dayItem(node('d1', [], { section: 'inbox', scheduledOn: TODAY, title: 'Day one' })),
+  dayItem(node('d2', [], { section: 'inbox', scheduledOn: TODAY, title: 'Day two' })),
+  dayItem(node('d3', [], { section: 'inbox', scheduledOn: TODAY, title: 'Day three' })),
 ]
 
 let clock: number
@@ -85,6 +92,13 @@ const ui = () => useUi.getState()
 const select = (id: string | null, pane: 'tree' | 'day' = 'tree') =>
   ui().set(pane === 'tree' ? { pane, treeSel: id } : { pane, daySel: id })
 
+async function confirmRequestedProject() {
+  const pending = ui().projectAction!
+  const current = env()
+  const task = current.rows.find((r) => r.id === pending.taskId)!.node
+  await confirmProjectAction(current, task, pending.action)
+}
+
 const needsConfirmation = (openCount: number) =>
   new ApiError(409, 'needs_confirmation', `has ${openCount} open subtasks`, { openCount })
 
@@ -98,12 +112,86 @@ beforeEach(() => {
     treeSel: null,
     daySel: null,
     confirm: null,
+    projectAction: null,
     detailId: null,
     editing: null,
     draft: null,
   })
   toast.dismiss()
   undoHistory.clear()
+})
+
+describe('project action requests', () => {
+  beforeEach(() => {
+    fake.reply = (_method, path) => ({
+      changedIds: [path.split('/')[3]],
+      deletedIds: [path.split('/')[3]],
+    })
+  })
+  it.each(['p1', 'p3'])('Space asks before finishing project %s, even if empty', async (id) => {
+    select(id)
+    await run('status.done')
+    expect(calls).toEqual([])
+    expect(ui().projectAction).toEqual({ taskId: id, action: 'finish' })
+    expect(undoHistory.size()).toBe(0)
+  })
+
+  it('rejects a confirmation for a different project without writing', async () => {
+    select('p1')
+    await run('delete')
+    await expect(confirmProjectAction(env(), node('p3'), 'delete')).rejects.toThrow(
+      'no longer available',
+    )
+    expect(calls).toEqual([])
+  })
+
+  it('failed confirmed deletion keeps details, selection and undo intact', async () => {
+    fake.reply = () => {
+      throw new ApiError(500, 'internal', 'Delete failed')
+    }
+    select('p1')
+    ui().set({ detailId: 'p1' })
+    await run('delete')
+    await expect(confirmRequestedProject()).rejects.toThrow('Delete failed')
+    expect(ui()).toMatchObject({ treeSel: 'p1', detailId: 'p1' })
+    expect(undoHistory.size()).toBe(0)
+  })
+
+  it.each([
+    'delete',
+    'delete.task',
+  ] as const)('%s asks without moving selection or closing details', async (cmd) => {
+    select('p1')
+    ui().set({ detailId: 'p1' })
+    await run(cmd)
+    expect(calls).toEqual([])
+    expect(ui()).toMatchObject({
+      treeSel: 'p1',
+      detailId: 'p1',
+      projectAction: { taskId: 'p1', action: 'delete' },
+    })
+  })
+
+  it('My Day Del still removes a project from today; Shift+Del requests deletion', async () => {
+    const items = [dayItem(node('p3', [], { scheduledOn: TODAY }))]
+    select('p3', 'day')
+    await run('delete', { dayItems: items })
+    expect(calls).toEqual([['POST', '/api/tasks/p3/schedule', { date: null }]])
+    expect(ui().projectAction).toBeNull()
+    select('p3', 'day')
+    await run('delete.task', { dayItems: items })
+    expect(calls).toHaveLength(1)
+    expect(ui().projectAction).toEqual({ taskId: 'p3', action: 'delete' })
+  })
+
+  it('an empty saved project editor asks before deleting the project', async () => {
+    select('p3')
+    ui().set({ editing: { id: 'p3', initial: 'p3', text: '' } })
+    await run('edit.deleteEmpty')
+    expect(calls).toEqual([])
+    expect(ui().treeSel).toBe('p3')
+    expect(ui().projectAction).toEqual({ taskId: 'p3', action: 'delete' })
+  })
 })
 
 describe('closing a parent: the double-press rule', () => {
@@ -191,8 +279,9 @@ describe('closing a parent: the double-press rule', () => {
     await run('status.done')
     select('p1')
     await run('status.done')
-    expect(calls.map((c) => c[2])).toEqual([{ status: 'done' }, { status: 'done' }])
-    expect(ui().confirm?.id).toBe('p1')
+    expect(calls.map((c) => c[2])).toEqual([{ status: 'done' }])
+    expect(ui().confirm).toBeNull()
+    expect(ui().projectAction).toEqual({ taskId: 'p1', action: 'finish' })
   })
 
   it('a leaf closes at once with no toast (R27)', async () => {
@@ -212,6 +301,7 @@ describe('closing a parent: the double-press rule', () => {
       method === 'DELETE' ? { deletedIds: ['p3'] } : { task: node('c1'), changedIds: ['c1'] }
     select('p3')
     await run('delete')
+    await confirmRequestedProject()
     select('c1')
     await run('status.done')
     expect(toast.current()?.message).toBe("Deleted 'p3'")
@@ -244,6 +334,7 @@ describe('delete and undo', () => {
         : { restoredIds: [] }
     select('p1')
     await run('delete')
+    await confirmRequestedProject()
     expect(calls).toEqual([['DELETE', '/api/tasks/p1', undefined]])
     expect(toastText(toast.current()!)).toBe(
       "Deleted 'Port fit routines' and 6 subtasks · Undo (Z)",
@@ -260,6 +351,7 @@ describe('delete and undo', () => {
     fake.reply = () => ({ deletedIds: ['p3'] })
     select('p3')
     await run('delete')
+    await confirmRequestedProject()
     expect(toastText(toast.current()!)).toBe("Deleted 'p3' · Undo (Z)")
     expect(ui().treeSel).toBe('p2')
   })
@@ -270,6 +362,7 @@ describe('delete and undo', () => {
     await run('delete')
     select('p3')
     await run('delete')
+    await confirmRequestedProject()
     await run('undo')
     expect(calls.at(-1)).toEqual(['POST', '/api/tasks/p3/restore', undefined])
   })
@@ -302,6 +395,7 @@ describe('delete and undo', () => {
     }
     select('p3')
     await run('delete')
+    await confirmRequestedProject()
     await expect(run('undo')).rejects.toThrow('boom')
     expect(toast.current()?.undoId).toBeDefined()
     expect(undoHistory.size()).toBe(1)
@@ -831,6 +925,7 @@ describe('undo history (Z)', () => {
     fake.reply = (method) => (method === 'DELETE' ? { deletedIds: ['p3'] } : ok())
     select('p3')
     await run('delete')
+    await confirmRequestedProject()
     const undoId = toast.current()!.undoId!
     select('c5')
     await run('schedule.today')
@@ -924,9 +1019,14 @@ function headersView(): TreeView {
     today: TODAY,
     inbox: [inb('i1', null), inb('i2', null)],
     projects: [
-      node('p', [inb('x1', 'p'), inb('x2', 'p'), node('t1'), node('t2')]),
+      node('p', [
+        inb('x1', 'p'),
+        inb('x2', 'p'),
+        node('t1', [], { parentId: 'p' }),
+        node('t2', [], { parentId: 'p' }),
+      ]),
       node('q'),
-      node('r', [node('n', [inb('z', 'n')])]),
+      node('r', [node('n', [inb('z', 'n')], { parentId: 'r' })]),
     ],
     hiddenCompletedCount: 0,
   }
@@ -1015,7 +1115,7 @@ describe('selectable headers', () => {
 
   it('keeps ON_DETAIL commands acting on the shown task while a header is selected; the rest stay blocked', async () => {
     fake.reply = () => ({ changedIds: [], deletedIds: [] })
-    const shown = node('t2')
+    const shown = node('t2', [], { parentId: 'p' })
     select('ptasks:p')
     ui().set({ detailId: 't2' })
     const detail = { ui: ui(), detailTask: shown, rows: rows() }
@@ -1120,6 +1220,7 @@ describe('redo', () => {
     expect(calls.at(-1)).toEqual(['POST', '/api/tasks/c5/schedule', { date: null }])
     select('p3')
     await run('status.done')
+    await confirmRequestedProject()
     await run('redo')
     expect(toast.current()?.message).toBe('Nothing to redo')
   })
@@ -1128,6 +1229,7 @@ describe('redo', () => {
     fake.reply = (method) => (method === 'DELETE' ? { deletedIds: ['p3'] } : ok())
     select('p3')
     await run('delete')
+    await confirmRequestedProject()
     await run('undo')
     await run('redo')
     expect(calls.map((c) => `${c[0]} ${c[1]}`)).toEqual([

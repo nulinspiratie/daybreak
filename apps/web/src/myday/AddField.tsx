@@ -56,6 +56,7 @@ export function AddField({ today }: { today: string }) {
         ui.picker === null &&
         !ui.dragging &&
         ui.confirm === null &&
+        ui.projectAction === null &&
         !(
           active instanceof HTMLElement &&
           (active.isContentEditable || active.matches('input, textarea, select'))

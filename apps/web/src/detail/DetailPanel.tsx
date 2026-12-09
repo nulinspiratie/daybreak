@@ -2,10 +2,16 @@ import type { ISODate, Mark, Task, TreeNode } from '@daybreak/core'
 import { addDays, dayLabel, weekdayName } from '@daybreak/core/dates'
 import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useDay, useStatus, useTree } from '../api/hooks'
-import { type CommandEnv, type DetailStatus, pickDay, setDetailStatus } from '../keyboard/commands'
+import {
+  type CommandEnv,
+  type DetailStatus,
+  pickDay,
+  requestProjectAction,
+  setDetailStatus,
+} from '../keyboard/commands'
 import { reportWriteError, useCommandEnv } from '../keyboard/useKeyboard'
 import { PATH_SEPARATOR } from '../myday/DayRow'
-import { DRAFT_ID, isHeaderId } from '../tree/flatten'
+import { DRAFT_ID, isHeaderId, isTopLevelProject } from '../tree/flatten'
 import { CheckMark, RowCheckbox, type RowState } from '../tree/RowCheckbox'
 import { useUi } from '../ui/store'
 import { Markdown } from './Markdown'
@@ -289,6 +295,7 @@ function Body({ found, today }: { found: Found; today: ISODate }) {
   const write = useWrite()
   const state = stateOf(task, mark)
   const closed = task.status !== 'open'
+  const project = isTopLevelProject(task)
   const tomorrow = addDays(today, 1)
 
   // The segment that shows the state does nothing: reopening goes through Open.
@@ -316,20 +323,22 @@ function Body({ found, today }: { found: Found; today: ISODate }) {
   return (
     <div className="detail__body">
       <div className="detail__titlerow">
-        <button
-          type="button"
-          className={`cb cb--${state === 'worked' ? 'open' : state} cb--lg`}
-          aria-label={
-            state === 'done'
-              ? 'Done, untick'
-              : state === 'cancelled'
-                ? 'Cancelled, reopen'
-                : 'Tick off'
-          }
-          onClick={() => toggle(task, mark)}
-        >
-          <CheckMark state={state} />
-        </button>
+        {!project && (
+          <button
+            type="button"
+            className={`cb cb--${state === 'worked' ? 'open' : state} cb--lg`}
+            aria-label={
+              state === 'done'
+                ? 'Done, untick'
+                : state === 'cancelled'
+                  ? 'Cancelled, reopen'
+                  : 'Tick off'
+            }
+            onClick={() => toggle(task, mark)}
+          >
+            <CheckMark state={state} />
+          </button>
+        )}
         <TitleField task={task} />
       </div>
 
@@ -382,7 +391,11 @@ function Body({ found, today }: { found: Found; today: ISODate }) {
               disabled={closed && (s.k === 'doing' || s.k === 'worked')}
               onClick={() => setStatus(task, mark, s.k)}
             >
-              {s.label}
+              {project && s.k === 'done'
+                ? 'Finish project'
+                : project && closed && s.k === 'open'
+                  ? 'Reopen project'
+                  : s.label}
               {s.key && <span className="detail__stkey"> {s.key}</span>}
             </button>
           ))}
@@ -398,6 +411,18 @@ function Body({ found, today }: { found: Found; today: ISODate }) {
       </div>
 
       <Notes task={task} />
+
+      {project && (
+        <div>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => write(async (env) => requestProjectAction(env, task, 'delete'))}
+          >
+            Delete project...
+          </button>
+        </div>
+      )}
 
       {children.length > 0 && (
         <div className="detail__kids">
@@ -498,7 +523,11 @@ export function DetailPanel() {
         {HINTS.map(([key, label]) => (
           <span className="keyhints__item" key={key}>
             <kbd className="keyhints__key">{key}</kbd>
-            {label}
+            {key === 'Space' && isTopLevelProject(found.task)
+              ? found.task.status === 'done'
+                ? 'Reopen project'
+                : 'Finish project'
+              : label}
           </span>
         ))}
       </div>

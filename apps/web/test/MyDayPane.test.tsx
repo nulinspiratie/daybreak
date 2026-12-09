@@ -136,6 +136,7 @@ beforeEach(() => {
     editing: null,
     draft: null,
     confirm: null,
+    projectAction: null,
     detailId: null,
     reviewOpen: false,
     picker: null,
@@ -367,10 +368,18 @@ describe('keys in the day pane', () => {
   })
 
   it('Space on the selected row sends done', async () => {
-    await start([item('a')], 'a')
+    await start([item('a', { section: 'inbox' })], 'a')
     await press(' ')
     await flush()
     expect(writes()).toContainEqual(['PATCH', '/api/tasks/a', { status: 'done' }])
+  })
+
+  it('Space on a project in My Day requests confirmation without writing', async () => {
+    await start([item('a')], 'a')
+    await press(' ')
+    await flush()
+    expect(writes()).toEqual([])
+    expect(ui().projectAction).toEqual({ taskId: 'a', action: 'finish' })
   })
 
   it('clicking the checkbox runs the same command, so a parent asks for a second press', async () => {
@@ -385,7 +394,7 @@ describe('keys in the day pane', () => {
         throw new ApiError(409, 'needs_confirmation', 'x', { openCount: 2 })
       return { changedIds: ['a'] }
     }
-    await start([item('a')])
+    await start([item('a', { parentId: 'p' })])
     const box = screen.getByRole('button', { name: 'Tick off' })
     fireEvent.click(box)
     await flush()
@@ -451,6 +460,7 @@ describe('add field', () => {
     { picker: { taskId: 'a', allowNoDay: true } },
     { dragging: true },
     { confirm: { id: 'a', status: 'done' as const, openCount: 2, until: 0 } },
+    { projectAction: { taskId: 'a', action: 'delete' as const } },
   ])('returning does not interrupt an active interaction: %j', async (state) => {
     await start([item('a')])
     const interaction =

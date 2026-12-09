@@ -26,6 +26,7 @@ import {
   flatten,
   type HeaderKind,
   INBOX_HEAD,
+  isTopLevelProject,
   parseHeaderId,
   type TreeHeader,
 } from './flatten'
@@ -182,7 +183,7 @@ export function TreePane() {
   const editingId = useUi((s) => (s.pane === 'tree' ? s.editing?.id : undefined))
   const confirmId = useUi((s) => (s.pane === 'tree' ? s.confirm?.id : undefined))
   const setUi = useUi((s) => s.set)
-  const dragOff = useUi((s) => s.editing !== null || s.picker !== null)
+  const dragOff = useUi((s) => s.editing !== null || s.picker !== null || s.projectAction !== null)
   const drag = useDrag()
   const paneDrop = usePaneDrop('tree')
   const { data: sourceTree, isError } = useTree(showCompleted ? 'all' : 'recent')
@@ -381,7 +382,7 @@ export function TreePane() {
           disabled={dragOff || r.isDraft === true}
           indicator={
             isDragged && drag.over === 'tree' && drag.tree && !intoEmptyInbox && !overBucket
-              ? { depth: drag.tree.depth }
+              ? { depth: drag.tree.depth, project: isTopLevelProject(drag.tree) }
               : undefined
           }
           activeClass={drag.over === 'day' ? 'dragrow--origin' : 'dragrow--source'}

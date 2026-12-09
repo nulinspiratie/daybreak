@@ -4,7 +4,7 @@ Taken from the design canvas (https://claude.ai/artifact/VQCavjAkzp3vyn4wKeLoYv)
 
 ## Feel
 
-Calm, quick, keyboard-first and mouse-friendly. A native-feeling Windows 11 tool, around the quality of Things 3 or Linear. Lists are the product, so row design matters more than anything else. No modal dialogs for routine actions.
+Calm, quick, keyboard-first and mouse-friendly. A native-feeling Windows 11 tool, around the quality of Things 3 or Linear. Lists are the product, so row design matters more than anything else. No modal dialogs for routine actions. Finishing or deleting a top-level project is an infrequent exception: a modal identifies the project and affected descendant count, with Cancel focused initially.
 
 ## Theme tokens
 
@@ -57,7 +57,7 @@ All text meets 4.5:1 contrast, including the palest day labels. Keep it that way
 - Double-click on a title edits it. Double-click elsewhere on a parent row folds or unfolds it.
 - **Rows are 26 px tall**, about 30 visible at 900 px. 22 px per nesting level, drawn with faint vertical guide lines (1 px `line` colour every 22 px).
 - Row anatomy, left to right: day column, drag handle (visible on hover), indent, chevron (if it has children), 16 px square checkbox (4 px radius), title, then on hover the quick actions with their keys (S, T, D), plus small icons if it has notes or a link. Collapsed parents show `done/total`.
-- Top-level projects are semibold. Each top-level project after the first has 10 px of space above it, so the projects read as separate blocks.
+- Top-level projects use compact 14 px semibold titles (task text is 13 px), not large headings. They have no checkbox; their names and title editors align with the main INBOX and PROJECTS headings, with the fold chevron just to their left. The day column and hover drag handle remain available. Project INBOX and TASKS labels sit one 22 px level deeper; ordinary task rows keep their existing indentation and checkboxes. Each top-level project after the first has 10 px of space above it, so the projects read as separate blocks. Tree drag cards omit the project's checkbox too, and root-project drop indicators align with the project title.
 - A task with a link has an always-visible link button beside its title. Hovering shows the destination. Clicking opens it without selecting the row, editing the title or starting a drag; title clicks keep their usual behavior. This applies to Inbox, project inbox and project rows.
 
 ### Selectable headers
@@ -122,6 +122,10 @@ From top: path, "Back to My Day · Esc", a 20 px checkbox with the title, then:
   The Markdown preview stays sized to its content.
 - **Subtasks · N of M done:** child rows with checkbox and day chip.
 - Key hints along the bottom.
+
+Top-level project details omit the title checkbox. The Done status action reads "Finish project", and a closed project's Open action reads "Reopen project". A low-emphasis "Delete project..." button sits below Notes. Finish and delete use the same confirmation dialog as the keyboard, even for an empty project; no status or history changes until confirmation succeeds. The finish count includes open descendant tasks, and the delete count includes all live descendants, including hidden completed/cancelled tasks and the project inbox. The full tree must load before confirmation is enabled; read/write failures are shown, never replaced with an empty count. Cancel and Esc leave the project unchanged. While a request is saving, controls and Esc are disabled to prevent duplicate operations. The My Day checkbox remains available for deliberately scheduled projects and uses this finish dialog too.
+
+Finished projects follow the normal recent-completion rule and Show completed, rather than a separate archive. Reopen restores the descendants finished with the project. Deletion retains the existing Undo toast and history. Ordinary task checkboxes, nested-parent double-press confirmation and My Day's Del-to-unschedule behavior stay unchanged.
 
 ### Distant tasks
 

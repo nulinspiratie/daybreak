@@ -8,6 +8,7 @@ import { queue, useDrainInvalidation } from '../src/api/hooks'
 import { DetailPanel } from '../src/detail/DetailPanel'
 import { useKeyboard } from '../src/keyboard/useKeyboard'
 import { ConfirmLive } from '../src/shell/ConfirmNote'
+import { ProjectActionDialog } from '../src/shell/ProjectActionDialog'
 import { resetPendingIds } from '../src/tree/optimistic'
 import { TreePane } from '../src/tree/TreePane'
 import { useUi } from '../src/ui/store'
@@ -33,6 +34,7 @@ function Harness() {
       <TreePane />
       <DetailPanel />
       <ConfirmLive />
+      <ProjectActionDialog />
     </>
   )
 }
@@ -86,6 +88,7 @@ beforeEach(() => {
     editing: null,
     draft: null,
     confirm: null,
+    projectAction: null,
     detailId: null,
     picker: null,
   })
@@ -108,7 +111,32 @@ const parent = (over: Partial<Task> = {}) =>
   })
 
 describe('status segments', () => {
-  it('Done on a parent goes through the same confirm flow as Space', async () => {
+  it('project details omit the title checkbox and expose deletion for the shown project on a header selection', async () => {
+    await start('p', { projects: [parent()] })
+    expect(panel().querySelector('.detail__titlerow .cb')).toBeNull()
+    expect(within(panel()).getAllByRole('button', { name: /tick off|untick/i })).toHaveLength(2)
+    act(() => ui().set({ treeSel: 'head:projects' }))
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Delete project...' }))
+    await flush()
+    expect(ui().projectAction).toEqual({ taskId: 'p', action: 'delete' })
+    expect(writes()).toEqual([])
+  })
+
+  it('ordinary task details retain their title checkbox and Done action', async () => {
+    await start('k1', { projects: [parent()] })
+    expect(panel().querySelector('.detail__titlerow .cb')).not.toBeNull()
+    expect(within(panel()).getByRole('button', { name: 'Done Space' })).toBeTruthy()
+    expect(within(panel()).queryByRole('button', { name: /Delete project/ })).toBeNull()
+  })
+
+  it('a finished project has an explicit reopen action', async () => {
+    await start('p', { projects: [parent({ status: 'done' })] })
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Reopen project' }))
+    await flush()
+    expect(writes()).toEqual([['PATCH', '/api/tasks/p', { status: 'open' }]])
+  })
+
+  it('Done on a project opens the same confirmation dialog as Space', async () => {
     fake().reply = async (method, path, body) => {
       if (method === 'GET' && path === '/api/status')
         return { today: TODAY, needsReview: false, dayStartsAt: '04:00' }
@@ -121,20 +149,18 @@ describe('status segments', () => {
       return { changedIds: ['p', 'k1'] }
     }
     await start('p', { projects: [parent()] })
-    const done = () => within(panel()).getByRole('button', { name: 'Done Space' })
+    const done = () => within(panel()).getByRole('button', { name: 'Finish project Space' })
     fireEvent.click(done())
     await flush()
-    expect(ui().confirm).toMatchObject({ id: 'p', status: 'done', openCount: 1 })
-    expect(
-      screen.getAllByText('1 open subtask. Press Space again to close them all.').length,
-    ).toBeGreaterThan(0)
-    fireEvent.click(done())
+    expect(ui().projectAction).toEqual({ taskId: 'p', action: 'finish' })
+    expect(writes()).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Finish project' }))
     await flush()
     expect(writes()).toEqual([
-      ['PATCH', '/api/tasks/p', { status: 'done' }],
       ['PATCH', '/api/tasks/p', { status: 'done', withOpenDescendants: true }],
     ])
     expect(ui().confirm).toBeNull()
+    expect(ui().projectAction).toBeNull()
   })
 
   it('Doing and Worked on use mark', async () => {
@@ -166,7 +192,7 @@ describe('status segments', () => {
     expect(
       (within(panel()).getByRole('button', { name: /^Doing/ }) as HTMLButtonElement).disabled,
     ).toBe(true)
-    fireEvent.click(within(panel()).getByRole('button', { name: 'Open' }))
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Reopen project' }))
     await flush()
     expect(writes()).toEqual([['PATCH', '/api/tasks/p', { status: 'open' }]])
   })
@@ -199,11 +225,10 @@ describe('segments', () => {
     expect(writes()).toEqual([])
     cleanup()
     await start('p', { projects: [node('p', [], { title: 'Parent', status: 'done' })] })
-    fireEvent.click(within(panel()).getByRole('button', { name: 'Done Space' }))
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Finish project Space' }))
     await flush()
     expect(writes()).toEqual([])
-    // the checkbox still toggles
-    fireEvent.click(within(panel()).getByRole('button', { name: 'Done, untick' }))
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Reopen project' }))
     await flush()
     expect(writes()).toEqual([['PATCH', '/api/tasks/p', { status: 'open' }]])
   })

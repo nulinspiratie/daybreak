@@ -10,6 +10,7 @@ import {
   INBOX_HEAD,
   isFoldable,
   isHeaderId,
+  isTopLevelProject,
   parseHeaderId,
   projectInboxHeadId,
   type TreeEntry,
@@ -27,6 +28,7 @@ import {
 } from '../tree/optimistic'
 import { visibleDayItems } from '../ui/finished'
 import type { Draft, UiActions, UiState } from '../ui/store'
+import { useUi } from '../ui/store'
 import { recorded, type UndoEntry, undoHistory } from '../undo/history'
 import type { Command } from './keymap'
 
@@ -447,8 +449,15 @@ async function moveInDay(env: CommandEnv, task: Task, dir: 'up' | 'down'): Promi
  * Space: done, or reopen if already done. X: cancel, or reopen if already cancelled (R26).
  * Closing an open parent needs a second press within 4 s (core answers 409 needs_confirmation).
  */
-async function toggleClosed(env: CommandEnv, t: Target, want: Closed): Promise<void> {
+async function toggleClosed(
+  env: CommandEnv,
+  t: Target,
+  want: Closed,
+  projectConfirmed = false,
+): Promise<void> {
   const { ui, api, mutate } = env
+  if (want === 'done' && t.task.status !== 'done' && isTopLevelProject(t.task) && !projectConfirmed)
+    return requestProjectAction(env, t.task, 'finish')
   const select = { pane: ui.pane, id: t.id }
   if (t.task.status === want) {
     ui.set({ confirm: null })
@@ -477,7 +486,8 @@ async function toggleClosed(env: CommandEnv, t: Target, want: Closed): Promise<v
     return
   }
   const c = ui.confirm
-  const confirmed = c !== null && c.id === t.id && c.status === want && env.now() < c.until
+  const confirmed =
+    projectConfirmed || (c !== null && c.id === t.id && c.status === want && env.now() < c.until)
   const body = confirmed ? { status: want, withOpenDescendants: true } : { status: want }
   try {
     const res = await recorded(
@@ -496,7 +506,12 @@ async function toggleClosed(env: CommandEnv, t: Target, want: Closed): Promise<v
     if (want === 'done' && subtasks > 0)
       env.toast.show({ message: `Done '${t.task.title}'${andSubtasks(subtasks)}` })
   } catch (e) {
-    if (e instanceof ApiError && e.status === 409 && e.code === 'needs_confirmation') {
+    if (
+      !projectConfirmed &&
+      e instanceof ApiError &&
+      e.status === 409 &&
+      e.code === 'needs_confirmation'
+    ) {
       const openCount = Number(e.details?.openCount ?? 0)
       ui.set({ confirm: { id: t.id, status: want, openCount, until: env.now() + CONFIRM_MS } })
       return
@@ -582,14 +597,17 @@ function doingTaskId(env: CommandEnv, except: string): string | undefined {
 }
 
 /** Deletes the task and its subtree and shows the undo toast. The caller has already moved the selection. */
-async function deleteWithToast(env: CommandEnv, t: Target): Promise<void> {
+async function deleteWithToast(
+  env: CommandEnv,
+  t: Target,
+  onDeleted?: (ids: string[]) => void,
+): Promise<void> {
   // Where the task was listed, so undo reselects it only in a pane it comes back to.
   const listed: Record<Pane, boolean> = {
     tree: treeRows(env).some((r) => r.id === t.id),
     day: env.dayItems.some((i) => i.task.id === t.id),
   }
   const pane = env.ui.pane
-  if (env.ui.detailId === t.id) env.ui.set({ detailId: null })
   const res = await recorded(
     env.mutate,
     {
@@ -599,10 +617,55 @@ async function deleteWithToast(env: CommandEnv, t: Target): Promise<void> {
     },
     () => env.api.send<{ deletedIds: string[] }>('DELETE', taskPath(t.id)),
   )
+  const current = useUi.getState()
+  if (current.detailId !== null && res.deletedIds.includes(current.detailId))
+    current.set({ detailId: null })
+  onDeleted?.(res.deletedIds)
   env.toast.show({
     message: `Deleted '${t.task.title}'${andSubtasks(Math.max(0, res.deletedIds.length - 1))}`,
     undoId: lastUndoId(),
   })
+}
+
+export function requestProjectAction(
+  env: CommandEnv,
+  task: Task,
+  action: 'finish' | 'delete',
+): void {
+  if (!isTopLevelProject(task)) throw new Error('This task is no longer a top-level project')
+  env.ui.set({ projectAction: { taskId: task.id, action }, confirm: null })
+}
+
+export async function confirmProjectAction(
+  env: CommandEnv,
+  task: Task,
+  action: 'finish' | 'delete',
+): Promise<void> {
+  const pending = useUi.getState().projectAction
+  if (
+    !pending ||
+    pending.taskId !== task.id ||
+    pending.action !== action ||
+    !isTopLevelProject(task)
+  )
+    throw new Error('The project action is no longer available')
+  const row = treeRows(env).find((r) => r.id === task.id)
+  const t: Target = { id: task.id, task, ...(row && { row }) }
+  if (action === 'finish') {
+    if (task.status === 'done') throw new Error('This project is already finished')
+    await toggleClosed(env, t, 'done', true)
+  } else {
+    const neighbour = row || env.ui.pane === 'day' ? neighbourAfterRemoval(env, t) : null
+    await deleteWithToast(env, t, (ids) => {
+      const current = useUi.getState()
+      const selected = current.pane === 'tree' ? current.treeSel : current.daySel
+      if (current.pane === env.ui.pane && selected !== null && ids.includes(selected))
+        select({ ...env, ui: current }, neighbour)
+      if (current.editing && ids.includes(current.editing.id)) current.set({ editing: null })
+    })
+  }
+  const current = useUi.getState()
+  if (current.projectAction === pending) current.set({ projectAction: null })
 }
 
 /** Mod+↑↓ and Tab / Shift+Tab in the tree, recorded for undo. */
@@ -877,6 +940,7 @@ async function editTask(cmd: Command, env: CommandEnv, ed: Editing): Promise<voi
     }
     case 'edit.deleteEmpty': {
       if (!row || ed.text !== '') return
+      if (isTopLevelProject(row.node)) return requestProjectAction(env, row.node, 'delete')
       const t: Target = { id: row.id, task: row.node, row }
       const above = rows[i - 1]
       if (above) editRow(env, above)
@@ -899,6 +963,7 @@ async function editTask(cmd: Command, env: CommandEnv, ed: Editing): Promise<voi
 /** Runs a command: edit-mode ones while a title is being edited, navigate-mode ones otherwise. */
 export async function runCommand(cmd: Command, env: CommandEnv): Promise<void> {
   const { ui, api, mutate } = env
+  if (ui.projectAction) return
   // Any command other than Space/X dismisses the "Press Space again" note.
   if (ui.confirm && cmd !== 'status.done' && cmd !== 'status.cancel') ui.set({ confirm: null })
 
@@ -1100,9 +1165,11 @@ export async function runCommand(cmd: Command, env: CommandEnv): Promise<void> {
         return
       }
       // A task the tree does not list (hidden under a collapsed parent) leaves the selection alone.
+      if (isTopLevelProject(t.task)) return requestProjectAction(env, t.task, 'delete')
       if (row) select(env, neighbourAfterRemoval(env, t))
       return deleteWithToast(env, t)
     case 'delete.task':
+      if (isTopLevelProject(t.task)) return requestProjectAction(env, t.task, 'delete')
       if (env.ui.pane === 'day' || row) select(env, neighbourAfterRemoval(env, t))
       return deleteWithToast(env, t)
     case 'detail.open':

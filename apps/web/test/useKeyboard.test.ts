@@ -33,6 +33,7 @@ beforeEach(() => {
     daySel: null,
     editing: null,
     confirm: null,
+    projectAction: null,
     reviewOpen: false,
     picker: null,
     pickerShown: false,
@@ -45,6 +46,11 @@ afterEach(() => {
 })
 
 describe('the global keydown filter', () => {
+  it('leaves task keys to the project dialog', () => {
+    useUi.getState().set({ projectAction: { taskId: 't1', action: 'delete' } })
+    for (const key of ['Delete', ' ', 'ArrowDown', 'n', 'Escape']) press(document.body, key)
+    expect(run).not.toHaveBeenCalled()
+  })
   it('runs a handled key and calls preventDefault', () => {
     const e = press(document.body, 'ArrowDown')
     expect(run).toHaveBeenCalledWith('nav.down')
