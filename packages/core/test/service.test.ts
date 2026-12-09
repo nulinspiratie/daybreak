@@ -106,6 +106,91 @@ describe('Daybreak facade', () => {
     next.d.autoFinishEmptyReview()
     expect(next.d.needsReview()).toBe(true)
   })
+
+  it.each([
+    'finish',
+    'skip',
+    'empty',
+  ] as const)('%s review clears existing closures but keeps later ones', async (end) => {
+    const { ctx, d } = await make()
+    ctx.clock.set('2026-11-09T16:00:00Z')
+    const done = d.create({ title: 'Finished yesterday', section: 'inbox' })
+    const cancelled = d.create({ title: 'Cancelled yesterday', section: 'projects' })
+    d.setStatus(done.id, 'done')
+    d.setStatus(cancelled.id, 'cancelled')
+    ctx.clock.set('2026-11-10T08:00:00Z')
+    const reviewed = d.create({ title: 'Finished this morning', section: 'inbox' })
+    if (end === 'empty') {
+      d.setStatus(reviewed.id, 'done')
+    } else {
+      d.schedule(reviewed.id, '2026-11-09')
+      d.decide(d.today(), reviewed.id, 'done')
+    }
+    expect(d.tree().inbox.map((t) => t.id)).toEqual([done.id, reviewed.id])
+
+    if (end === 'finish') d.finishReview(d.today())
+    else if (end === 'skip') d.skipReview(d.today())
+    else d.autoFinishEmptyReview()
+
+    const refreshed = createDaybreak({ db: ctx.db, clock: ctx.clock, config: ctx.config })
+    expect(refreshed.tree().inbox).toEqual([])
+    expect(refreshed.tree().projects).toEqual([])
+    expect(refreshed.tree().hiddenCompletedCount).toBe(3)
+    expect(refreshed.tree('all').inbox.map((t) => t.id)).toEqual([done.id, reviewed.id])
+    expect(refreshed.getTask(cancelled.id).status).toBe('cancelled')
+    expect(eventsOn(ctx, '2026-11-09').filter((e) => e.kind === 'done')).toHaveLength(1)
+
+    ctx.clock.set('2026-11-10T08:01:00Z')
+    const later = refreshed.create({ title: 'Finished later', section: 'inbox' })
+    refreshed.schedule(later.id, refreshed.today())
+    refreshed.setStatus(later.id, 'done')
+    refreshed.autoFinishEmptyReview()
+    expect(refreshed.tree().inbox.map((t) => t.id)).toEqual([later.id])
+    expect(refreshed.day(refreshed.today())).toMatchObject({ doneCount: 1, totalCount: 1 })
+
+    refreshed.setStatus(done.id, 'open')
+    expect(refreshed.tree().inbox.map((t) => t.id)).toEqual([done.id, later.id])
+    refreshed.setStatus(done.id, 'done')
+    expect(refreshed.tree().inbox.map((t) => t.id)).toEqual([done.id, later.id])
+  })
+
+  it('clears again on the next app day, not at midnight or on a same-day restart', async () => {
+    const { ctx, d } = await make()
+    d.autoFinishEmptyReview()
+    ctx.clock.set('2026-11-10T23:00:00')
+    const task = d.create({ title: 'Finished tonight', section: 'inbox' })
+    d.setStatus(task.id, 'done')
+
+    ctx.clock.set('2026-11-11T03:59:00')
+    d.autoFinishEmptyReview()
+    expect(d.tree().inbox.map((t) => t.id)).toEqual([task.id])
+
+    ctx.clock.set('2026-11-11T04:00:00')
+    d.autoFinishEmptyReview()
+    expect(d.tree().inbox).toEqual([])
+    expect(d.tree('all').inbox.map((t) => t.id)).toEqual([task.id])
+  })
+
+  it('keeps cleared parents visible when an open descendant needs them', async () => {
+    const { ctx, d } = await make()
+    const parent = d.create({ title: 'Parent', section: 'projects' })
+    const child = d.create({ title: 'Child', section: 'projects', parentId: parent.id })
+    const inbox = d.create({ title: 'Project inbox', section: 'inbox', parentId: parent.id })
+    d.setStatus(parent.id, 'done', { withOpenDescendants: true })
+    d.finishReview(d.today())
+    expect(d.tree().projects).toEqual([])
+
+    ctx.clock.set('2026-11-10T08:01:00Z')
+    d.setStatus(child.id, 'open')
+    expect(d.tree().projects[0]).toMatchObject({
+      id: parent.id,
+      doneCount: 1,
+      totalCount: 2,
+      children: [{ id: child.id }],
+    })
+    expect(d.tree().hiddenCompletedCount).toBe(1)
+    expect(d.getTask(inbox.id).status).toBe('done')
+  })
 })
 
 describe('seed', () => {

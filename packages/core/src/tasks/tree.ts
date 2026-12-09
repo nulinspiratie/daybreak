@@ -79,6 +79,9 @@ export function treeView(ctx: Ctx, completed: 'recent' | 'all' | 'none'): TreeVi
   const date = today(ctx)
   const marks = marksOn(ctx, date)
   const nowMs = new Date(nowIso(ctx)).getTime()
+  const clearedAt = ctx.db.get<{ value: string }>(
+    "SELECT value FROM meta WHERE key = 'tree_finished_cleared_at'",
+  )?.value
 
   const kids = liveKids(ctx)
 
@@ -88,6 +91,7 @@ export function treeView(ctx: Ctx, completed: 'recent' | 'all' | 'none'): TreeVi
     if (t.status === 'open' || completed === 'all') return false
     if (stats.get(t.id)!.openBelow) return false
     if (completed === 'none') return true
+    if (clearedAt && t.closedAt !== null && t.closedAt <= clearedAt) return true
     return isRecentlyHidden(t, false, nowMs)
   }
 

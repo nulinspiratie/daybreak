@@ -97,6 +97,13 @@ function setLastReviewDate(ctx: Ctx, date: ISODate): void {
      ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
     date,
   )
+  if (date === today(ctx)) {
+    ctx.db.run(
+      `INSERT INTO meta (key, value) VALUES ('tree_finished_cleared_at', ?)
+       ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+      nowIso(ctx),
+    )
+  }
 }
 
 /**

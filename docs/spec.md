@@ -33,7 +33,7 @@ The one thing that decides whether it sticks: a morning review that takes about 
 - Morning review: clears yesterday's leftovers one by one.
 - Task detail panel: title, Markdown notes, link, scheduled day, status, subtasks.
 - Statuses: open, doing, worked on, done, cancelled.
-- Done and cancelled tasks hide from the tree after a while; a "Show completed" toggle brings them back.
+- Starting the day hides existing done and cancelled tasks from the tree; a "Show completed" toggle brings them back. Tasks finished afterward stay visible.
 - A frozen Markdown log per day, readable without the app.
 - Quick add from anywhere in Windows and a small My Day pop-up from the tray or taskbar. These come after the core, not before.
 - A CLI so AI agents can read and update tasks (after the UI works).
@@ -82,7 +82,7 @@ Exactly one at a time:
 - Ticking a task in My Day completes the same task in the tree. There's only ever one object.
 - Dragging a task from the tree into My Day schedules it for today at the drop position. It stays in the tree and gains a "Today" label in the day column.
 - Taking a task out of My Day (Del or B there, or dragging it onto the tree) only clears its day; the task stays in the tree. Shift+Del deletes it. *(Builder's call, 2026-11-09, after first use.)*
-- Done and cancelled tasks stay visible in My Day until the day ends. In the tree, finished tasks normally hide about a day after completion. Each pane has its own "Clear finished" button to hide the items already done or cancelled in that pane. This does not change task records, history, or progress. "Show completed" brings cleared tree items back.
+- Done and cancelled tasks stay visible in My Day until the day ends. Starting the day, skipping the review, or automatically starting a day with no leftovers hides existing finished tasks from the tree, including tasks finished during the review. This cleanup survives refreshes and server restarts. Tasks finished afterward stay visible; restarting during the same day does not clear them again. If the review is left unfinished, the tree still hides tasks closed more than 24 hours ago. Each pane also has its own "Clear finished" button to hide the items already done or cancelled in that pane for the current app session. None of this changes task records, history, or progress. "Show completed" brings cleared tree items back. Finished parents with open descendants remain visible.
 - A parent's progress shows as `done/total` when collapsed.
 - Only one task is Doing at a time. Starting one turns the previous Doing task into Worked on.
 - Scheduling a parent for today puts only the parent in My Day, not its children (it shows its `done/total`). May be revisited after real use.
@@ -180,7 +180,7 @@ Notes on the model:
 - Moving a task with children moves the subtree; children keep their parent.
 - "Doing" is the `doing` day mark. Only one task can be doing at a time: setting it demotes the previous one to `worked` for today. Keep the rule in one place so it's a one-line change if that ever needs to relax.
 - Delete is soft: it sets `deleted_at` on the task and its whole subtree, all with the same timestamp, and records one `deleted` event listing the ids. Restore clears `deleted_at` for exactly those ids. Rows are never physically removed in V1 because `events` and `day_marks` reference them. Every query excludes `deleted_at IS NOT NULL` rows; core exposes this as the default so it can't be forgotten.
-- Hiding done tasks in the tree is a view rule (`closed_at` older than ~24 h and not "show completed"), not stored state.
+- Hiding finished tasks in the tree is a view rule, not a task status change. `meta.tree_finished_cleared_at` records the cleanup cutoff when today's review finishes or is skipped (including an automatically finished empty review). Unless "Show completed" is enabled, tasks closed at or before that cutoff, or more than 24 hours ago, are hidden. Open descendants keep their ancestors visible.
 - A project inbox needs no new column *(2026-11-29)*: its tasks are `section = 'inbox'` with `parent_id` set to the project (Inbox's own tasks have `parent_id` NULL). Among a project's children, the tree lists its inbox first, then its subtasks; each keeps its own fractional order. The INBOX and TASKS headers are UI rows only (ids `pinbox:<projectId>` and `ptasks:<projectId>`, `head:inbox` and `head:projects` at the top level); nothing about them is stored, and a brand-new project is created with `collapsed = 0` so they show at once. Core enforces that a task created in a project inbox has a top-level project as its parent, and that a task with subtasks can't go into any inbox. If a project with an inbox is itself nested (Tab), its inbox comes along and stays usable, but the UI files nothing new there (no "+", no drops from elsewhere, P and Mod+↑↓ skip it); it keeps a read-only INBOX header. Core still accepts a move into a nested project's inbox, so undo can put a task back where it was. Deleting, closing or exporting a project includes its inbox.
 - Undo for the review replays the `data` of the last review event.
 
