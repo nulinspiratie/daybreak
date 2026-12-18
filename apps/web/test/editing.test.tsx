@@ -40,6 +40,7 @@ interface Row {
   parentId: string | null
   section: Section
   title: string
+  link?: string
   collapsed: boolean
   deleted: boolean
 }
@@ -64,6 +65,7 @@ const toNode = (r: Row): TreeNode =>
     parentId: r.parentId,
     section: r.section,
     title: r.title,
+    link: r.link ?? null,
     collapsed: r.collapsed,
   })
 const kids = (parentId: string | null, section: Section): TreeNode[] =>
@@ -107,6 +109,7 @@ function serve(method: string, path: string, body: Record<string, unknown> = {})
       parentId: (body.parentId as string | undefined) ?? null,
       section: body.section as Section,
       title,
+      link: body.link as string | undefined,
       collapsed: false,
       deleted: false,
     }
@@ -133,6 +136,7 @@ function serve(method: string, path: string, body: Record<string, unknown> = {})
       row.title = title
     }
     if (body.collapsed !== undefined) row.collapsed = body.collapsed as boolean
+    if (typeof body.link === 'string') row.link = body.link
     if (body.status !== undefined) return { changedIds: [row.id] }
     return toNode(row)
   }
@@ -195,6 +199,8 @@ async function type(text: string) {
     fireEvent.change(editor(), { target: { value: text } })
   })
 }
+const paste = (text: string) =>
+  fireEvent.paste(editor(), { clipboardData: { getData: () => text } })
 /** Holds every write until the returned function is called. */
 function hold(): () => void {
   let answer = () => {}
@@ -311,6 +317,22 @@ afterEach(async () => {
 })
 
 describe('drafts', () => {
+  it('creates a draft with its pasted link even after moving it', async () => {
+    await start('c1')
+    newBelow()
+    await type('Read this')
+    expect(paste('https://example.com/guide')).toBe(false)
+    expect(editor().value).toBe('Read this')
+    await press('Tab')
+    await press('Enter')
+    await settle()
+    expect(get(idOf('Read this'))).toMatchObject({
+      parentId: 'c1',
+      link: 'https://example.com/guide',
+    })
+    expect(ui().draft?.link).toBeUndefined()
+  })
+
   it('typing a list below the selected task creates siblings in order and selects the last one', async () => {
     await start('c1')
     await press('Enter')
@@ -496,6 +518,28 @@ describe('drafts', () => {
 })
 
 describe('editing a saved title', () => {
+  it('replaces its link without replacing the selected title text', async () => {
+    get('c1').link = 'https://example.com/old'
+    await start('c1')
+    await press('F2')
+    editor().select()
+    expect(paste(' https://example.com/new?q=one%20two ')).toBe(false)
+    expect(editor().value).toBe('Child one')
+    await settle()
+    expect(writes()).toEqual([
+      ['PATCH', '/api/tasks/c1', { link: 'https://example.com/new?q=one%20two' }],
+    ])
+  })
+
+  it('lets ordinary text, mixed text and malformed URLs paste normally', async () => {
+    await start('c1')
+    await press('F2')
+    for (const text of ['New title', 'See https://example.com', 'https://', 'file:///C:/test']) {
+      expect(paste(text)).toBe(true)
+    }
+    expect(writes()).toEqual([])
+  })
+
   it('ArrowDown in edit saves and edits the next row', async () => {
     await start('c1')
     await press('Enter')

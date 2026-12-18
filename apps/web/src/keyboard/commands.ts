@@ -144,6 +144,11 @@ function neighbourAfterRemoval(env: CommandEnv, t: Target): string | null {
 // write is skipped with SkippedWrite, if the server refused to create that task).
 const taskPath = (id: string, action = '') => `/api/tasks/${liveId(id)}${action}`
 
+export function setTaskLink(env: CommandEnv, id: string, link: string | null): Promise<unknown> {
+  env.cache.update(id, { link })
+  return env.mutate(() => env.api.send('PATCH', taskPath(id), { link }))
+}
+
 // ---- Undo: where things were, and how to put them back ----
 
 /** A task's scheduled day, and for today its neighbour in My Day's order. */
@@ -735,7 +740,8 @@ function createDraft(
   title: string,
 ): { id: string; done: Promise<void> } {
   const id = pendingId()
-  env.cache.insert({ ...blankNode(id, d.section, d.parentId), title }, d)
+  const link = d.link ?? null
+  env.cache.insert({ ...blankNode(id, d.section, d.parentId), title, link }, d)
   undoHistory.push({
     label: `Added '${title}'`,
     // A refused create has nothing to undo: liveId skips the write (SkippedWrite).
@@ -747,6 +753,7 @@ function createDraft(
     // Resolved now, inside the queue: the anchor may be a task whose create was only just answered.
     const at = placementFor(d)
     const body: Record<string, unknown> = { title, section: at.section }
+    if (link !== null) body.link = link
     if (at.parentId !== null) body.parentId = at.parentId
     if (at.afterId !== undefined) body.afterId = at.afterId
     if (at.beforeId !== undefined) body.beforeId = at.beforeId
@@ -760,7 +767,7 @@ function createDraft(
       env.toast.show({ message: `Couldn't save '${title}'` })
       return
     }
-    env.cache.created(id, task, title)
+    env.cache.created(id, task, title, link)
     settlePendingId(id, task.id)
     env.ui.replaceId(id, task.id)
   })
@@ -870,7 +877,7 @@ async function editDraft(cmd: Command, env: CommandEnv, d: Draft, text: string):
       // Inbox is flat. The draft becomes the last child of its previous sibling, expanded to show it.
       const prev = i < 0 || d.section === 'inbox' ? undefined : previousSibling(rows, i)
       if (!prev) return
-      openDraft(env, { section: 'projects', parentId: prev.id }, text)
+      openDraft(env, { section: 'projects', parentId: prev.id, link: d.link }, text)
       if (!prev.node.collapsed) return
       env.cache.update(prev.id, { collapsed: false })
       await env.mutate(() => env.api.send('PATCH', taskPath(prev.id), { collapsed: false }))
@@ -881,7 +888,7 @@ async function editDraft(cmd: Command, env: CommandEnv, d: Draft, text: string):
       if (!parent) return
       openDraft(
         env,
-        { section: parent.section, parentId: parent.parentId, afterId: parent.id },
+        { section: parent.section, parentId: parent.parentId, afterId: parent.id, link: d.link },
         text,
       )
       return

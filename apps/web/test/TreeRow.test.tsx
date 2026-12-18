@@ -29,6 +29,7 @@ function row(
 
 const noop = () => {}
 function show(r: FlatRow, selected = false, handlers: Partial<Parameters<typeof TreeRow>[0]> = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } })
   return render(
     <TreeRow
       row={r}
@@ -42,6 +43,11 @@ function show(r: FlatRow, selected = false, handlers: Partial<Parameters<typeof 
       onPickDay={noop}
       {...handlers}
     />,
+    {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
   )
 }
 const item = () => screen.getByRole('treeitem')

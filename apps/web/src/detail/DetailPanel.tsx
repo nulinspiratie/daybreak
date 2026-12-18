@@ -8,12 +8,14 @@ import {
   pickDay,
   requestProjectAction,
   setDetailStatus,
+  setTaskLink,
 } from '../keyboard/commands'
 import { reportWriteError, useCommandEnv } from '../keyboard/useKeyboard'
 import { PATH_SEPARATOR } from '../myday/DayRow'
 import { DRAFT_ID, isHeaderId, isTopLevelProject } from '../tree/flatten'
 import { CheckMark, RowCheckbox, type RowState } from '../tree/RowCheckbox'
 import { useUi } from '../ui/store'
+import { usePasteTaskLink } from '../ui/usePasteTaskLink'
 import { Markdown } from './Markdown'
 
 interface Found {
@@ -65,6 +67,7 @@ function TitleField({ task }: { task: Task }) {
   const saved = useSaved(task.title)
   const skipBlur = useRef(false)
   const write = useWrite()
+  const onPaste = usePasteTaskLink(task.id)
 
   // A change from elsewhere shows, unless it is being typed over.
   useEffect(() => {
@@ -102,6 +105,7 @@ function TitleField({ task }: { task: Task }) {
       aria-label="Title"
       value={text}
       onChange={(e) => setText(e.target.value)}
+      onPaste={onPaste}
       onKeyDown={onKeyDown}
       onBlur={(e) => !skipBlur.current && commit(e.currentTarget.value)}
     />
@@ -124,12 +128,7 @@ function LinkField({ task }: { task: Task }) {
     setText(link)
     if (link === saved.current) return
     saved.current = link
-    write((env) => {
-      env.cache.update(task.id, { link: link === '' ? null : link })
-      return env.mutate(() =>
-        env.api.send('PATCH', apiPath(task.id), { link: link === '' ? null : link }),
-      )
-    })
+    write((env) => setTaskLink(env, task.id, link === '' ? null : link))
   }
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {

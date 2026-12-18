@@ -249,7 +249,7 @@ Key decisions:
 | GET | /api/tree?completed=recent\|all\|none | Whole tree with statuses and today's marks |
 | GET | /api/day/:date | My Day for a date, in day order, with paths |
 | GET | /api/days?from=&to= | Task counts per day in a range of at most 400 days (else 400) *(new)* |
-| POST | /api/tasks | Create `{title, section, parentId?, afterId?, beforeId?, scheduledOn?}` |
+| POST | /api/tasks | Create `{title, section, parentId?, afterId?, beforeId?, scheduledOn?, link?}` |
 | PATCH | /api/tasks/:id | Either fields (title, notes, link, collapsed, tags; returns the task) or `{status, withOpenDescendants?}` on its own (returns `{task, changedIds}`); status mixed with other fields is 400 |
 | DELETE | /api/tasks/:id | Soft-delete the task and its subtree; returns the deleted ids |
 | POST | /api/tasks/:id/restore | Undo a delete (restores the same set of ids) |

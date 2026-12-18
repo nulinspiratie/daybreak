@@ -115,6 +115,7 @@ From top: path, "Back to My Day · Esc", a 20 px checkbox with the title, then:
 - **Status:** segmented Open / Doing (S) / Worked on (W) / Done (Space) / Cancelled (X).
 - **Link:** monospace path or URL with an "Open" button; placeholder "Paste a file, folder or URL".
   HTTP and HTTPS URLs open in the default browser, and mailto URLs open in the default mail app. On Windows these use the registered URL handler through PowerShell; file and folder paths open through Explorer. Other platforms use their default opener.
+- Pasting a single `http://` or `https://` URL into a task title replaces the task's Link without changing the title. This works in the tree, My Day rows and the detail panel. A new task row saves its pasted link with the title. Other text pastes normally.
 - **In tree:** the path.
 - **Notes · Markdown:** rendered Markdown; placeholder "Add notes — **bold**, - lists and `code` work."
   While editing, the notes field fills the remaining panel height, with a 140 px minimum.

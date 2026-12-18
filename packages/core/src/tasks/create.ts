@@ -27,6 +27,7 @@ export interface CreateInput {
   afterId?: string
   beforeId?: string
   scheduledOn?: ISODate | null
+  link?: string | null
 }
 
 export function createTask(ctx: Ctx, input: CreateInput): Task {
@@ -55,8 +56,8 @@ export function createTask(ctx: Ctx, input: CreateInput): Task {
     const id = newId()
     const now = nowIso(ctx)
     ctx.db.run(
-      `INSERT INTO tasks (id, parent_id, section, position, title, scheduled_on, day_position, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO tasks (id, parent_id, section, position, title, scheduled_on, day_position, created_at, updated_at, link)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       parentId,
       input.section,
@@ -66,6 +67,7 @@ export function createTask(ctx: Ctx, input: CreateInput): Task {
       dayPosition,
       now,
       now,
+      input.link ?? null,
     )
     recordEvent(ctx, 'created', id, { title, section: input.section, parentId })
     return getTask(ctx, id)

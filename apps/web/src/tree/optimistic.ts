@@ -1,4 +1,4 @@
-import type { DayView, TreeNode, TreeView } from '@daybreak/core'
+import type { DayView, Task, TreeNode, TreeView } from '@daybreak/core'
 import type { QueryClient } from '@tanstack/react-query'
 import type { Draft } from '../ui/store'
 
@@ -202,8 +202,8 @@ export function moveDayItem(
 export interface TreeCache {
   insert(node: TreeNode, at: Draft): void
   update(id: string, patch: Partial<TreeNode>): void
-  /** The server answered a create: the row takes its real id, keeping a title renamed since. */
-  created(placeholder: string, task: Partial<TreeNode>, sentTitle: string): void
+  /** The server answered a create: the row takes its real id, keeping newer edits. */
+  created(placeholder: string, task: Task, sentTitle: string, sentLink: string | null): void
   remove(id: string): void
   /** A dragged task (and its subtree) dropped elsewhere in the tree. */
   move(id: string, at: Draft): void
@@ -234,12 +234,13 @@ export function treeCache(qc: QueryClient): TreeCache {
           },
       )
     },
-    created: (placeholder, task, sentTitle) =>
+    created: (placeholder, task, sentTitle, sentLink) =>
       edit((v) =>
         updateNode(v, placeholder, (n) => ({
           ...n,
           ...task,
-          title: n.title === sentTitle ? (task.title ?? n.title) : n.title,
+          title: n.title === sentTitle ? task.title : n.title,
+          link: n.link === sentLink ? task.link : n.link,
         })),
       ),
     remove: (id) => edit((v) => removeNode(v, id)),

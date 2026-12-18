@@ -95,11 +95,12 @@ describe('status, tree and day routes', () => {
 describe('task routes', () => {
   it('POST /api/tasks creates', async () => {
     const h = await testApp({ seed: true })
-    const res = await h.req('/api/tasks', post({ title: 'New thing', section: 'inbox' }))
+    const link = 'https://example.com/new'
+    const res = await h.req('/api/tasks', post({ title: 'New thing', section: 'inbox', link }))
     expect(res.status).toBe(201)
     const task = (await res.json()) as Task
     expect(task.title).toBe('New thing')
-    expect(h.daybreak.getTask(task.id).section).toBe('inbox')
+    expect(h.daybreak.getTask(task.id)).toMatchObject({ section: 'inbox', link })
     expect((await h.req('/api/tasks', post({ section: 'inbox' }))).status).toBe(400)
     expect((await h.req('/api/tasks', post({ title: 'x', section: 'nope' }))).status).toBe(400)
   })

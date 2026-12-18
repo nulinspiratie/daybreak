@@ -32,6 +32,7 @@ export function taskRoutes(d: Daybreak, openLink: (link: string) => void = realO
       afterId: maybe(b, 'afterId', isString, 'a task id'),
       beforeId: maybe(b, 'beforeId', isString, 'a task id'),
       scheduledOn: maybe(b, 'scheduledOn', isDateOrNull, 'a date as YYYY-MM-DD or null'),
+      link: maybe(b, 'link', isStringOrNull, 'a string or null'),
     })
     return c.json(task, 201)
   })

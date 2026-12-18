@@ -7,6 +7,7 @@ export interface Draft {
   parentId: string | null
   afterId?: string
   beforeId?: string
+  link?: string
   /** The tree selection (a header) to restore when the draft ends. */
   returnTo?: string
 }

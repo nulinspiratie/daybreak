@@ -2,6 +2,7 @@ import { type FocusEvent, useEffect, useLayoutEffect, useRef } from 'react'
 import type { ProjectChoice } from '../myday/projectMatch'
 import { useProjectPicker } from '../myday/useProjectPicker'
 import { useUi } from '../ui/store'
+import { usePasteTaskLink } from '../ui/usePasteTaskLink'
 
 /** Set while a pointer button is held: a blur during a press is the user clicking away. */
 let pointerDown = false
@@ -42,6 +43,7 @@ export function TitleEditor({
 }: TitleEditorProps) {
   const text = useUi((s) => s.editing?.text ?? '')
   const ref = useRef<HTMLInputElement>(null)
+  const onPaste = usePasteTaskLink(id)
   const picker = useProjectPicker(
     text,
     ref,
@@ -105,6 +107,7 @@ export function TitleEditor({
         picker.changed(e.target)
       }}
       onSelect={(e) => picker.syncCaret(e.currentTarget)}
+      onPaste={onPaste}
       onKeyDown={picker.onKeyDown}
       onBlur={onBlur}
     />
